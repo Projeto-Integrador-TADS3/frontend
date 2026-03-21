@@ -12,6 +12,7 @@ import Equipamentos from "./pages/admin/Equipamentos.tsx";
 import CadastrarEquipamento from "./pages/admin/CadastrarEquipamento.tsx";
 import PropostaAdmin from "./pages/admin/PropostaAdmin.tsx";
 import NotFound from "./pages/NotFound.tsx";
+import CreateAccount from "./pages/CriarConta.tsx";
 
 const queryClient = new QueryClient();
 
@@ -30,6 +31,7 @@ const App = () => (
           <Route path="/admin/usuarios" element={<Usuarios />} />
           <Route path="/admin/equipamentos" element={<Equipamentos />} />
           <Route path="/admin/equipamentos/novo" element={<CadastrarEquipamento />} />
+          <Route path="/criar-conta" element={<CreateAccount />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>

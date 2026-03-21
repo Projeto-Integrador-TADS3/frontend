@@ -161,7 +161,10 @@ const Index = () => {
         {/* Create Account */}
         <p className="mt-6 text-center text-sm text-muted-foreground">
           Não possui uma conta?{" "}
-          <button className="font-heading font-semibold text-foreground hover:underline">
+          <button 
+            className="font-heading font-semibold text-foreground hover:underline"
+            onClick={() => window.location.href = '/criar-conta'}
+          >
             Criar conta
           </button>
         </p>
