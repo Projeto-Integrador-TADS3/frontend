@@ -1,6 +1,8 @@
 import { useState } from "react";
 import loginBanner from "@/assets/login-banner.jpg";
 
+// TODO: Alterar imagem, integrar com backend e alterar o svg do lado do título
+
 const Index = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -12,14 +14,14 @@ const Index = () => {
   const passwordActive = passwordFocused || password.length > 0;
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-6">
-      <div className="w-full max-w-md">
+    <div className="flex min-h-screen items-center justify-center bg-[#F6F7F7] px-6">
+      <div className="w-full max-w-md bg-[#FFFFFF] px-10 py-5 rounded-lg shadow-2xl">
         {/* Logo */}
         <div className="mb-8 flex items-center justify-center gap-2">
           <svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
             <path d="M14 0L28 14L14 28L0 14L14 0Z" className="fill-foreground" />
           </svg>
-          <span className="font-heading text-xl font-semibold tracking-tight">EASY</span>
+          <span className="font-heading text-xl text-[#94A3B8] font-semibold tracking-tight">EASY</span>
         </div>
 
         {/* Banner */}
@@ -33,10 +35,10 @@ const Index = () => {
 
         {/* Heading */}
         <div className="mb-8 text-center">
-          <h1 className="font-heading text-2xl font-semibold tracking-tight">
+          <h1 className="font-heading text-2xl font-bold tracking-tight">
             Bem-vindo de volta
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-1 text-sm text-[#64748B]">
             Entre na sua conta EASY
           </p>
         </div>
@@ -49,58 +51,57 @@ const Index = () => {
           }}
         >
           {/* Email Field */}
-          <div className="relative">
-            <label
-              className={`pointer-events-none absolute left-4 transition-all duration-200 ease-out ${
-                emailActive
-                  ? "top-2 text-[11px] font-medium text-muted-foreground"
-                  : "top-1/2 -translate-y-1/2 text-sm text-muted-foreground"
-              }`}
-            >
-              E-mail
-            </label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              onFocus={() => setEmailFocused(true)}
-              onBlur={() => setEmailFocused(false)}
-              className={`w-full rounded-lg border bg-background px-4 pb-3 pt-6 text-sm outline-none transition-colors ${
-                emailFocused ? "border-foreground" : "border-input"
-              }`}
-            />
+          <div>
+            <label className="text-[#334155] font-bold text-sm block mb-1.5">E-mail</label>
+            <div className="relative">
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
+                  <rect x="1" y="3" width="14" height="10" rx="2" stroke="#94A3B8" strokeWidth="1.3"/>
+                  <path d="M1 6L8 9.5L15 6" stroke="#94A3B8" strokeWidth="1.3" strokeLinecap="round"/>
+                </svg>
+              </span>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="exemplo@email.com"
+                onFocus={() => setEmailFocused(true)}
+                onBlur={() => setEmailFocused(false)}
+                className={`w-full rounded-lg border pl-9 pr-4 py-3 text-sm bg-transparent transition-colors outline-none ${
+                  emailFocused ? "border-foreground" : "border-[#E2E8F0]"
+                }`}
+              />
+            </div>
           </div>
 
           {/* Password Field */}
           <div>
             <div className="mb-1.5 flex items-center justify-between">
-              <span className="sr-only">Senha</span>
-              <span />
+              <label className="text-[#334155] font-bold text-sm">Senha</label>
               <button
                 type="button"
-                className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                className="text-xs font-medium text-[#1B2B3C] transition-colors hover:text-foreground"
               >
                 Esqueci minha senha
               </button>
             </div>
             <div className="relative">
-              <label
-                className={`pointer-events-none absolute left-4 transition-all duration-200 ease-out ${
-                  passwordActive
-                    ? "top-2 text-[11px] font-medium text-muted-foreground"
-                    : "top-1/2 -translate-y-1/2 text-sm text-muted-foreground"
-                }`}
-              >
-                Senha
-              </label>
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
+                  <rect x="3" y="7" width="10" height="7.5" rx="1.5" stroke="#94A3B8" strokeWidth="1.3"/>
+                  <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" stroke="#94A3B8" strokeWidth="1.3" strokeLinecap="round"/>
+                  <circle cx="8" cy="10.5" r="1" fill="#94A3B8"/>
+                </svg>
+              </span>
               <input
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
                 onFocus={() => setPasswordFocused(true)}
                 onBlur={() => setPasswordFocused(false)}
-                className={`w-full rounded-lg border bg-background px-4 pb-3 pt-6 text-sm outline-none transition-colors ${
-                  passwordFocused ? "border-foreground" : "border-input"
+                className={`w-full rounded-lg border pl-9 pr-4 py-3 text-sm bg-transparent outline-none transition-colors ${
+                  passwordFocused ? "border-foreground" : "border-[#E2E8F0]"
                 }`}
               />
             </div>
@@ -134,7 +135,9 @@ const Index = () => {
           {/* Submit Button */}
           <button
             type="submit"
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-foreground py-3.5 font-heading text-sm font-semibold text-background transition-opacity hover:opacity-90"
+            disabled={!email || !password}
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#1B2B3C] py-3.5 font-heading text-sm font-semibold text-background transition-opacity hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed"
+            onClick={() => window.location.href = '/admin'}
           >
             Entrar
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
