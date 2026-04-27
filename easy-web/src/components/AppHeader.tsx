@@ -1,7 +1,25 @@
-import { Search, Bell, Settings } from "lucide-react";
+import { Search, Bell, LogOut } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext";
 
 const AppHeader = () => {
+  const navigate = useNavigate();
+  const { session, signOut } = useAuth();
+  const userName = session?.user.name ?? "Usuario";
+  const userInitials = userName
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase();
+
+  const handleSignOut = () => {
+    signOut();
+    navigate("/", { replace: true });
+  };
+
   return (
     <header className="sticky top-0 z-50 flex h-16 items-center justify-between border-b border-border bg-background px-6">
       <div className="flex items-center gap-8">
@@ -36,12 +54,16 @@ const AppHeader = () => {
         <button className="relative text-muted-foreground transition-colors hover:text-foreground">
           <Bell className="h-5 w-5" />
         </button>
-        <button className="text-muted-foreground transition-colors hover:text-foreground">
-          <Settings className="h-5 w-5" />
+        <button
+          onClick={handleSignOut}
+          className="text-muted-foreground transition-colors hover:text-foreground"
+          aria-label="Sair do sistema"
+        >
+          <LogOut className="h-5 w-5" />
         </button>
         <div className="h-8 w-8 overflow-hidden rounded-full bg-muted">
           <div className="flex h-full w-full items-center justify-center bg-foreground/10 text-xs font-semibold text-foreground">
-            RA
+            {userInitials || "US"}
           </div>
         </div>
       </div>

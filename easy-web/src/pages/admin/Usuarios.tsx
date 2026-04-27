@@ -1,5 +1,6 @@
 import AdminLayout from "@/components/AdminLayout";
 import { Pencil, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 const users = [
   { initials: "RS", name: "Ricardo Silva", email: "ricardo@easy.com", role: "Admin", roleColor: "bg-foreground text-background" },
@@ -9,6 +10,8 @@ const users = [
 ];
 
 const Usuarios = () => {
+  const navigate = useNavigate();
+
   return (
     <AdminLayout title="Gestão de Usuários">
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
@@ -18,8 +21,11 @@ const Usuarios = () => {
             Gerencie as permissões e contas dos usuários da plataforma.
           </p>
         </div>
-        <button className="rounded-lg bg-foreground px-5 py-2.5 text-sm font-semibold text-background transition-opacity hover:opacity-90">
-          Adicionar Usuário
+        <button
+          onClick={() => navigate("/admin/usuarios/novo")}
+          className="rounded-lg bg-foreground px-5 py-2.5 text-sm font-semibold text-background transition-opacity hover:opacity-90"
+        >
+          Adicionar Usuario
         </button>
       </div>
 
