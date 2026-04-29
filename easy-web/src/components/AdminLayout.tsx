@@ -1,5 +1,15 @@
 import { NavLink } from "@/components/NavLink";
-import { Search, Bell, HelpCircle, LayoutDashboard, FileText, Users, Monitor, Settings, LogOut, Wrench } from "lucide-react";
+import { Search, Bell, HelpCircle, LayoutDashboard, FileText, Users, Monitor, LogOut } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 interface AdminLayoutProps {
   children: React.ReactNode;
@@ -11,15 +21,26 @@ const navItems = [
   { label: "Propostas", icon: FileText, to: "/admin/propostas" },
   { label: "Clientes", icon: Users, to: "/admin/clientes" },
   { label: "Equipamentos", icon: Monitor, to: "/admin/equipamentos" },
-  { label: "Manutenção", icon: Wrench, to: "/admin/manutencao" },
   { label: "Usuários", icon: Users, to: "/admin/usuarios" },
 ];
 
-const bottomItems = [
-  { label: "Configurações", icon: Settings, to: "/admin/configuracoes" },
-];
-
 const AdminLayout = ({ children, title }: AdminLayoutProps) => {
+  const navigate = useNavigate();
+  const { session, signOut } = useAuth();
+  const userName = session?.user.name ?? "Usuario";
+  const userInitials = userName
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase();
+
+  const handleSignOut = () => {
+    signOut();
+    navigate("/", { replace: true });
+  };
+
   return (
     <div className="flex min-h-screen bg-background">
       {/* Sidebar - white */}
@@ -52,32 +73,21 @@ const AdminLayout = ({ children, title }: AdminLayoutProps) => {
           ))}
         </nav>
 
-        {/* Bottom nav */}
-        <div className="space-y-0.5 border-t border-border px-3 py-3">
-          {bottomItems.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-              activeClassName="bg-foreground text-background hover:bg-foreground hover:text-background font-medium"
-            >
-              <item.icon className="h-4 w-4" />
-              {item.label}
-            </NavLink>
-          ))}
-        </div>
-
         {/* User */}
-        <div className="flex items-center gap-2.5 border-t border-border px-4 py-4">
+        <button
+          type="button"
+          onClick={handleSignOut}
+          className="flex items-center gap-2.5 border-t border-border px-4 py-4 text-left transition-colors hover:bg-accent"
+        >
           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-accent text-xs font-semibold">
-            AU
+            {userInitials || "US"}
           </div>
           <div className="flex-1 min-w-0">
-            <p className="truncate text-sm font-medium">Admin User</p>
+            <p className="truncate text-sm font-medium">{userName}</p>
             <p className="truncate text-[11px] text-muted-foreground">Sair do sistema</p>
           </div>
           <LogOut className="h-4 w-4 shrink-0 text-muted-foreground" />
-        </div>
+        </button>
       </aside>
 
       {/* Main content */}
@@ -96,11 +106,35 @@ const AdminLayout = ({ children, title }: AdminLayoutProps) => {
             <button className="text-muted-foreground transition-colors hover:text-foreground">
               <HelpCircle className="h-4.5 w-4.5" />
             </button>
-            <div className="h-8 w-8 overflow-hidden rounded-full bg-muted">
-              <div className="flex h-full w-full items-center justify-center bg-foreground/10 text-xs font-semibold">
-                AU
-              </div>
-            </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className="h-8 w-8 overflow-hidden rounded-full bg-muted outline-none ring-offset-background transition-shadow focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  aria-label="Abrir menu do usuario"
+                >
+                  <span className="flex h-full w-full items-center justify-center bg-foreground/10 text-xs font-semibold">
+                    {userInitials || "US"}
+                  </span>
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuLabel>
+                  <span className="block truncate text-sm">{userName}</span>
+                  <span className="block truncate text-xs font-normal text-muted-foreground">
+                    {session?.user.email}
+                  </span>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={handleSignOut}
+                  className="cursor-pointer text-red-600 focus:text-red-600"
+                >
+                  <LogOut className="mr-2 h-4 w-4" />
+                  Sair
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </header>
 

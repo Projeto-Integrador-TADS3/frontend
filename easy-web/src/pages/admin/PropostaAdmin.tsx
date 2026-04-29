@@ -1,161 +1,498 @@
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import AdminLayout from "@/components/AdminLayout";
-import { Download, Info, Mail, User, Building } from "lucide-react";
+import { ArrowLeft, Building, CheckCircle, Info, Mail, Search, User, XCircle } from "lucide-react";
+import {
+  approveProposal,
+  ClientDto,
+  EquipmentDto,
+  formatCurrency,
+  getClient,
+  getClients,
+  getEquipments,
+  getManufacturers,
+  getProposal,
+  getProposals,
+  getProposalStatusClass,
+  getProposalStatusLabel,
+  getServices,
+  getServiceTypeLabel,
+  getUserById,
+  ManufacturerDto,
+  ProposalDto,
+  rejectProposal,
+  ServiceDto,
+  UserDto,
+} from "@/lib/catalog";
 
-const formatCurrency = (value: number) =>
-  value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const shortId = (id: string) => id.slice(0, 8).toUpperCase();
 
-const services = [
-  { name: "Desenvolvimento Frontend", desc: "Desenvolvimento de dashboard administrativo", qty: "80 horas", unit: 120, total: 9600 },
-  { name: "Consultoria UI/UX", desc: "Prototipação de baixa e alta fidelidade", qty: "20 horas", unit: 110, total: 2200 },
-  { name: "Configuração de Servidor", desc: "Instalação e setup inicial de ambiente", qty: "1 unid.", unit: 650, total: 650 },
-];
+const getInitials = (name: string) =>
+  name
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase();
 
-const subtotal = 11800;
-const tax = 650;
-const total = 12450;
+type ProposalItemsPayload = ProposalDto["items"] | { $values?: ProposalDto["items"] };
+
+const getProposalItems = (proposal: ProposalDto | null) => {
+  const items = proposal?.items as ProposalItemsPayload | undefined;
+  return Array.isArray(items) ? items : items?.$values ?? [];
+};
 
 const PropostaAdmin = () => {
-  return (
-    <AdminLayout title="Detalhes da Proposta">
-      {/* Breadcrumb */}
-      <nav className="mb-4 text-xs text-muted-foreground">
-        Home / Propostas / <span className="text-foreground">Detalhes da Proposta</span>
-      </nav>
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [proposals, setProposals] = useState<ProposalDto[]>([]);
+  const [proposal, setProposal] = useState<ProposalDto | null>(null);
+  const [clients, setClients] = useState<ClientDto[]>([]);
+  const [client, setClient] = useState<ClientDto | null>(null);
+  const [services, setServices] = useState<ServiceDto[]>([]);
+  const [equipments, setEquipments] = useState<EquipmentDto[]>([]);
+  const [manufacturers, setManufacturers] = useState<ManufacturerDto[]>([]);
+  const [usersById, setUsersById] = useState<Record<string, UserDto>>({});
+  const [user, setUser] = useState<UserDto | null>(null);
+  const [search, setSearch] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
 
-      {/* Title row */}
+  useEffect(() => {
+    let isMounted = true;
+    setIsLoading(true);
+    setErrorMessage("");
+
+    if (id) {
+      getProposal(id)
+        .then(async (proposalData) => {
+          const [clientData, serviceItems, equipmentItems, manufacturerItems, userData] =
+            await Promise.all([
+              getClient(proposalData.clientId),
+              getServices(),
+              getEquipments({ includeInactive: true }),
+              getManufacturers(),
+              getUserById(proposalData.userId).catch(() => null),
+            ]);
+
+          if (!isMounted) {
+            return;
+          }
+
+          setProposal(proposalData);
+          setClient(clientData);
+          setServices(serviceItems);
+          setEquipments(equipmentItems);
+          setManufacturers(manufacturerItems);
+          setUser(userData);
+        })
+        .catch((error) => {
+          if (isMounted) {
+            setErrorMessage(
+              error instanceof Error ? error.message : "Nao foi possivel carregar a proposta.",
+            );
+          }
+        })
+        .finally(() => {
+          if (isMounted) {
+            setIsLoading(false);
+          }
+        });
+    } else {
+      Promise.all([getProposals(), getClients()])
+        .then(async ([proposalItems, clientItems]) => {
+          const userIds = [...new Set(proposalItems.map((item) => item.userId))].filter(Boolean);
+          const users = await Promise.all(
+            userIds.map((userId) => getUserById(userId).catch(() => null)),
+          );
+
+          if (!isMounted) {
+            return;
+          }
+
+          setProposals(proposalItems);
+          setClients(clientItems);
+          setUsersById(
+            users.reduce<Record<string, UserDto>>((acc, item) => {
+              if (item) {
+                acc[item.id] = item;
+              }
+              return acc;
+            }, {}),
+          );
+        })
+        .catch((error) => {
+          if (isMounted) {
+            setErrorMessage(
+              error instanceof Error ? error.message : "Nao foi possivel carregar propostas.",
+            );
+          }
+        })
+        .finally(() => {
+          if (isMounted) {
+            setIsLoading(false);
+          }
+        });
+    }
+
+    return () => {
+      isMounted = false;
+    };
+  }, [id]);
+
+  const clientById = useMemo(
+    () => new Map(clients.map((item) => [item.id, item])),
+    [clients],
+  );
+
+  const serviceById = useMemo(
+    () => new Map(services.map((service) => [service.id, service])),
+    [services],
+  );
+
+  const equipmentById = useMemo(
+    () => new Map(equipments.map((equipment) => [equipment.id, equipment])),
+    [equipments],
+  );
+
+  const manufacturerById = useMemo(
+    () => new Map(manufacturers.map((manufacturer) => [manufacturer.id, manufacturer])),
+    [manufacturers],
+  );
+
+  const filteredProposals = useMemo(() => {
+    const term = search.trim().toLowerCase();
+
+    if (!term) {
+      return proposals;
+    }
+
+    return proposals.filter((item) => {
+      const currentClient = clientById.get(item.clientId);
+      const currentUser = usersById[item.userId];
+
+      return [
+        item.id,
+        currentClient?.name,
+        currentClient?.cnpj,
+        currentUser?.name,
+        getProposalStatusLabel(item.status),
+      ]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(term));
+    });
+  }, [clientById, proposals, search, usersById]);
+
+  const handleStatusChange = async (nextStatus: "approve" | "reject") => {
+    if (!proposal) {
+      return;
+    }
+
+    setIsUpdatingStatus(true);
+    setErrorMessage("");
+
+    try {
+      const updated =
+        nextStatus === "approve"
+          ? await approveProposal(proposal.id, proposal.clientId)
+          : await rejectProposal(proposal.id, proposal.clientId);
+
+      setProposal(updated);
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Nao foi possivel atualizar a proposta.",
+      );
+    } finally {
+      setIsUpdatingStatus(false);
+    }
+  };
+
+  if (id) {
+    const items = getProposalItems(proposal);
+
+    return (
+      <AdminLayout title="Detalhes da Proposta">
+        <button
+          type="button"
+          onClick={() => navigate("/admin/propostas")}
+          className="mb-4 inline-flex items-center gap-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Voltar para propostas
+        </button>
+
+        {errorMessage && (
+          <p className="mb-5 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
+            {errorMessage}
+          </p>
+        )}
+
+        {isLoading && (
+          <p className="rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
+            Carregando proposta...
+          </p>
+        )}
+
+        {!isLoading && proposal && (
+          <>
+            <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <h1 className="font-heading text-2xl font-bold tracking-tight">
+                  Proposta #{shortId(proposal.id)}
+                </h1>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Responsavel: {user?.name ?? proposal.userId}
+                </p>
+              </div>
+            </div>
+
+            <div className="mb-8 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-card p-5">
+              <div className="flex items-center gap-3">
+                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-foreground">
+                  <Info className="h-4 w-4 text-background" />
+                </div>
+                <div>
+                  <p className="text-sm font-semibold">
+                    Status: {getProposalStatusLabel(proposal.status)}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Total: {formatCurrency(proposal.totalPrice)}
+                  </p>
+                </div>
+              </div>
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  disabled={isUpdatingStatus}
+                  onClick={() => handleStatusChange("reject")}
+                  className="inline-flex items-center gap-2 rounded-lg border border-destructive px-5 py-2 text-sm font-semibold text-destructive transition-colors hover:bg-destructive/10 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <XCircle className="h-4 w-4" />
+                  Reprovar
+                </button>
+                <button
+                  type="button"
+                  disabled={isUpdatingStatus}
+                  onClick={() => handleStatusChange("approve")}
+                  className="inline-flex items-center gap-2 rounded-lg bg-foreground px-5 py-2 text-sm font-semibold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <CheckCircle className="h-4 w-4" />
+                  Aprovar
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-8 lg:flex-row">
+              <div className="w-full space-y-5 lg:w-72">
+                <div className="rounded-xl border border-border bg-card p-6">
+                  <h2 className="mb-5 font-heading text-base font-semibold">
+                    Informacoes do Cliente
+                  </h2>
+                  <div className="space-y-4">
+                    <div className="flex items-start gap-3">
+                      <Building className="mt-0.5 h-4 w-4 text-muted-foreground" />
+                      <div>
+                        <p className="text-xs text-muted-foreground">Razao Social</p>
+                        <p className="text-sm font-semibold">{client?.name ?? proposal.clientId}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-start gap-3">
+                      <User className="mt-0.5 h-4 w-4 text-muted-foreground" />
+                      <div>
+                        <p className="text-xs text-muted-foreground">CNPJ</p>
+                        <p className="text-sm font-semibold">{client?.cnpj ?? "-"}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-start gap-3">
+                      <Mail className="mt-0.5 h-4 w-4 text-muted-foreground" />
+                      <div>
+                        <p className="text-xs text-muted-foreground">Email</p>
+                        <p className="text-sm font-semibold">{client?.email ?? "-"}</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-foreground p-6 text-background">
+                  <p className="text-xs font-medium opacity-80">Total da Proposta</p>
+                  <p className="mt-2 font-heading text-3xl font-bold">
+                    {formatCurrency(proposal.totalPrice)}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex-1">
+                <div className="rounded-xl border border-border bg-card p-6">
+                  <h2 className="mb-5 font-heading text-base font-semibold">
+                    Servicos Contratados
+                  </h2>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="border-b border-border text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                          <th className="pb-3 pr-4">Servico</th>
+                          <th className="pb-3 pr-4">Equipamento</th>
+                          <th className="pb-3 pr-4">Tipo</th>
+                          <th className="pb-3 text-right">Valor</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {items.map((item: { serviceId: string; priceAtTime: number }) => {
+                          const service = serviceById.get(item.serviceId);
+                          const equipment = service
+                            ? equipmentById.get(service.equipmentId)
+                            : undefined;
+                          const manufacturer = equipment
+                            ? manufacturerById.get(equipment.manufacturerId)
+                            : undefined;
+
+                          return (
+                            <tr key={item.serviceId} className="border-b border-border last:border-0">
+                              <td className="py-4 pr-4">
+                                <p className="font-semibold">
+                                  {service?.description ?? item.serviceId}
+                                </p>
+                                <p className="mt-0.5 text-xs text-muted-foreground">
+                                  Prazo: {service?.deadlineDays ?? "-"} dias
+                                </p>
+                              </td>
+                              <td className="py-4 pr-4 text-muted-foreground">
+                                {[equipment?.name, equipment?.model, manufacturer?.name]
+                                  .filter(Boolean)
+                                  .join(" - ") || "-"}
+                              </td>
+                              <td className="py-4 pr-4 text-muted-foreground">
+                                {service ? getServiceTypeLabel(service.type) : "-"}
+                              </td>
+                              <td className="py-4 text-right font-semibold">
+                                {formatCurrency(item.priceAtTime)}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+      </AdminLayout>
+    );
+  }
+
+  return (
+    <AdminLayout title="Propostas">
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="font-heading text-2xl font-bold tracking-tight">Proposta #2023-085</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Emitida em 25 de Outubro, 2023</p>
+          <h1 className="font-heading text-2xl font-bold tracking-tight">Propostas</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Consulte propostas emitidas pelo backend.
+          </p>
         </div>
-        <button className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
-          <Download className="h-4 w-4" />
-          Baixar PDF
+        <button
+          type="button"
+          onClick={() => navigate("/propostas")}
+          className="rounded-lg bg-foreground px-5 py-2.5 text-sm font-semibold text-background transition-opacity hover:opacity-90"
+        >
+          Nova Proposta
         </button>
       </div>
 
-      {/* Status banner */}
-      <div className="mb-8 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-card p-5">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-foreground">
-            <Info className="h-4 w-4 text-background" />
-          </div>
-          <div>
-            <p className="text-sm font-semibold">Status: Emitida</p>
-            <p className="text-xs text-muted-foreground">
-              Esta proposta está aguardando a análise final do cliente para ser oficializada.
-            </p>
-          </div>
-        </div>
-        <div className="flex gap-3">
-          <button className="rounded-lg border border-destructive px-5 py-2 text-sm font-semibold text-destructive transition-colors hover:bg-destructive/10">
-            Reprovar
-          </button>
-          <button className="rounded-lg bg-foreground px-5 py-2 text-sm font-semibold text-background transition-opacity hover:opacity-90">
-            Aprovar
-          </button>
-        </div>
+      <div className="mb-4 flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2.5 md:w-80">
+        <Search className="h-4 w-4 text-muted-foreground" />
+        <input
+          type="text"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Buscar proposta..."
+          className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+        />
       </div>
 
-      {/* Content grid */}
-      <div className="flex flex-col gap-8 lg:flex-row">
-        {/* Client Info */}
-        <div className="w-full space-y-5 lg:w-72">
-          <div className="rounded-xl border border-border bg-card p-6">
-            <h2 className="mb-5 font-heading text-base font-semibold">Informações do Cliente</h2>
-            <div className="space-y-4">
-              <div className="flex items-start gap-3">
-                <Building className="mt-0.5 h-4 w-4 text-muted-foreground" />
-                <div>
-                  <p className="text-xs text-muted-foreground">Razão Social</p>
-                  <p className="text-sm font-semibold">Tech Solutions LTDA</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-3">
-                <User className="mt-0.5 h-4 w-4 text-muted-foreground" />
-                <div>
-                  <p className="text-xs text-muted-foreground">Contato Responsável</p>
-                  <p className="text-sm font-semibold">Roberto Albuquerque</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-3">
-                <Mail className="mt-0.5 h-4 w-4 text-muted-foreground" />
-                <div>
-                  <p className="text-xs text-muted-foreground">Email</p>
-                  <p className="text-sm font-semibold">contato@techsolutions.com</p>
-                </div>
-              </div>
-            </div>
-            <div className="my-4 border-t border-border" />
-            <div className="space-y-2 text-sm">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Validade da Proposta</span>
-                <span className="font-medium">15 dias (10/11/2023)</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Condição de Pagamento</span>
-                <span className="font-medium">30/60 dias</span>
-              </div>
-            </div>
-          </div>
+      {errorMessage && (
+        <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
+          {errorMessage}
+        </p>
+      )}
 
-          {/* Total Card */}
-          <div className="rounded-xl bg-foreground p-6 text-background">
-            <p className="text-xs font-medium opacity-80">Total da Proposta</p>
-            <p className="text-xs opacity-60">Valor com impostos inclusos</p>
-            <p className="mt-2 font-heading text-3xl font-bold">{formatCurrency(total)}</p>
-            <div className="mt-4 rounded-lg bg-background/10 p-3 text-xs">
-              <div className="flex justify-between">
-                <span className="opacity-80">Subtotal:</span>
-                <span>{formatCurrency(subtotal)}</span>
-              </div>
-              <div className="mt-1 flex justify-between">
-                <span className="opacity-80">Impostos (ISS/PIS):</span>
-                <span>{formatCurrency(tax)}</span>
-              </div>
-            </div>
-          </div>
-        </div>
+      <div className="rounded-xl border border-border bg-card">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-border text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <th className="px-6 py-4">Proposta</th>
+                <th className="px-6 py-4">Cliente</th>
+                <th className="px-6 py-4">Valor</th>
+                <th className="px-6 py-4">Status</th>
+                <th className="px-6 py-4">Responsavel</th>
+                <th className="px-6 py-4">Itens</th>
+              </tr>
+            </thead>
+            <tbody>
+              {isLoading && (
+                <tr>
+                  <td className="px-6 py-8 text-center text-muted-foreground" colSpan={6}>
+                    Carregando propostas...
+                  </td>
+                </tr>
+              )}
 
-        {/* Services Table */}
-        <div className="flex-1">
-          <div className="rounded-xl border border-border bg-card p-6">
-            <h2 className="mb-5 font-heading text-base font-semibold">Lista de Serviços Contratados</h2>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-border text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    <th className="pb-3 pr-4">Serviço/Produto</th>
-                    <th className="pb-3 pr-4">Quantidade</th>
-                    <th className="pb-3 pr-4">Vlr. Unitário</th>
-                    <th className="pb-3 text-right">Total</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {services.map((s, i) => (
-                    <tr key={i} className="border-b border-border last:border-0">
-                      <td className="py-4 pr-4">
-                        <p className="font-semibold">{s.name}</p>
-                        <p className="mt-0.5 text-xs text-muted-foreground">{s.desc}</p>
+              {!isLoading && filteredProposals.length === 0 && (
+                <tr>
+                  <td className="px-6 py-8 text-center text-muted-foreground" colSpan={6}>
+                    Nenhuma proposta encontrada.
+                  </td>
+                </tr>
+              )}
+
+              {!isLoading &&
+                filteredProposals.map((item) => {
+                  const currentClient = clientById.get(item.clientId);
+                  const currentUser = usersById[item.userId];
+                  const clientName = currentClient?.name ?? `Cliente ${shortId(item.clientId)}`;
+
+                  return (
+                    <tr
+                      key={item.id}
+                      onClick={() => navigate(`/admin/propostas/${item.id}`)}
+                      className="cursor-pointer border-b border-border last:border-0 transition-colors hover:bg-accent/30"
+                    >
+                      <td className="px-6 py-4 font-mono text-xs text-muted-foreground">
+                        #{shortId(item.id)}
                       </td>
-                      <td className="py-4 pr-4 text-muted-foreground">{s.qty}</td>
-                      <td className="py-4 pr-4 text-muted-foreground">{formatCurrency(s.unit)}</td>
-                      <td className="py-4 text-right font-semibold">{formatCurrency(s.total)}</td>
+                      <td className="px-6 py-4">
+                        <div className="flex items-center gap-2.5">
+                          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-accent text-xs font-semibold">
+                            {getInitials(clientName) || "CL"}
+                          </div>
+                          <span className="font-medium">{clientName}</span>
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 font-medium">{formatCurrency(item.totalPrice)}</td>
+                      <td className="px-6 py-4">
+                        <span
+                          className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${getProposalStatusClass(
+                            item.status,
+                          )}`}
+                        >
+                          {getProposalStatusLabel(item.status)}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 text-muted-foreground">
+                        {currentUser?.name ?? shortId(item.userId)}
+                      </td>
+                      <td className="px-6 py-4 text-muted-foreground">
+                        {getProposalItems(item).length}
+                      </td>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Observations */}
-            <div className="mt-6">
-              <h3 className="mb-2 text-sm font-semibold">Observações:</h3>
-              <p className="text-xs italic leading-relaxed text-muted-foreground">
-                "Este valor inclui todas as revisões solicitadas durante a fase de design. O prazo
-                estimado para entrega final é de 45 dias úteis após o aceite formal desta proposta."
-              </p>
-            </div>
-          </div>
+                  );
+                })}
+            </tbody>
+          </table>
         </div>
       </div>
     </AdminLayout>
