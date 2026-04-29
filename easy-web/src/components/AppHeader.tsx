@@ -2,6 +2,14 @@ import { Search, Bell, LogOut } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 const AppHeader = () => {
   const navigate = useNavigate();
@@ -61,11 +69,35 @@ const AppHeader = () => {
         >
           <LogOut className="h-5 w-5" />
         </button>
-        <div className="h-8 w-8 overflow-hidden rounded-full bg-muted">
-          <div className="flex h-full w-full items-center justify-center bg-foreground/10 text-xs font-semibold text-foreground">
-            {userInitials || "US"}
-          </div>
-        </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              className="h-8 w-8 overflow-hidden rounded-full bg-muted outline-none ring-offset-background transition-shadow focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              aria-label="Abrir menu do usuario"
+            >
+              <span className="flex h-full w-full items-center justify-center bg-foreground/10 text-xs font-semibold text-foreground">
+                {userInitials || "US"}
+              </span>
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-56">
+            <DropdownMenuLabel>
+              <span className="block truncate text-sm">{userName}</span>
+              <span className="block truncate text-xs font-normal text-muted-foreground">
+                {session?.user.email}
+              </span>
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onClick={handleSignOut}
+              className="cursor-pointer text-red-600 focus:text-red-600"
+            >
+              <LogOut className="mr-2 h-4 w-4" />
+              Sair
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </header>
   );

@@ -95,6 +95,61 @@ export const clearSession = () => {
   window.sessionStorage.removeItem(AUTH_STORAGE_KEY);
 };
 
+const wasRemembered = () => Boolean(window.localStorage.getItem(AUTH_STORAGE_KEY));
+
+export const refreshSession = async (): Promise<AuthSession | null> => {
+  const session = getStoredSession();
+
+  if (!session?.refreshToken || session.isMockAdmin) {
+    return null;
+  }
+
+  const response = await fetch(`${API_BASE_URL}/api/auth/refresh`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ refreshToken: session.refreshToken }),
+  });
+
+  if (!response.ok) {
+    clearSession();
+    return null;
+  }
+
+  const nextSession = normalizeSession(await response.json());
+  saveSession(nextSession, wasRemembered());
+  return nextSession;
+};
+
+export const authFetch = async (
+  input: string,
+  init: RequestInit = {},
+): Promise<Response> => {
+  const session = getStoredSession();
+  const headers = new Headers(init.headers);
+
+  if (session?.token) {
+    headers.set("Authorization", `Bearer ${session.token}`);
+  }
+
+  const url = input.startsWith("http") ? input : `${API_BASE_URL}${input}`;
+  const response = await fetch(url, { ...init, headers });
+
+  if (response.status !== 401) {
+    return response;
+  }
+
+  const refreshedSession = await refreshSession();
+
+  if (!refreshedSession?.token) {
+    return response;
+  }
+
+  headers.set("Authorization", `Bearer ${refreshedSession.token}`);
+  return fetch(url, { ...init, headers });
+};
+
 export const login = async ({
   email,
   password,
@@ -135,13 +190,10 @@ export const login = async ({
 };
 
 export const registerUser = async (payload: RegisterPayload): Promise<AuthUser> => {
-  const session = getStoredSession();
-
-  const response = await fetch(`${API_BASE_URL}/api/auth/register`, {
+  const response = await authFetch("/api/auth/register", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
     },
     body: JSON.stringify(payload),
   });
