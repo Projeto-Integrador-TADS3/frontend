@@ -1,5 +1,5 @@
 import { NavLink } from "@/components/NavLink";
-import { Search, Bell, HelpCircle, LayoutDashboard, FileText, Users, Monitor, Settings, LogOut, Wrench } from "lucide-react";
+import { Search, Bell, HelpCircle, LayoutDashboard, FileText, Users, Monitor, LogOut } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import {
@@ -21,12 +21,7 @@ const navItems = [
   { label: "Propostas", icon: FileText, to: "/admin/propostas" },
   { label: "Clientes", icon: Users, to: "/admin/clientes" },
   { label: "Equipamentos", icon: Monitor, to: "/admin/equipamentos" },
-  { label: "Manutenção", icon: Wrench, to: "/admin/manutencao" },
   { label: "Usuários", icon: Users, to: "/admin/usuarios" },
-];
-
-const bottomItems = [
-  { label: "Configurações", icon: Settings, to: "/admin/configuracoes" },
 ];
 
 const AdminLayout = ({ children, title }: AdminLayoutProps) => {
@@ -77,21 +72,6 @@ const AdminLayout = ({ children, title }: AdminLayoutProps) => {
             </NavLink>
           ))}
         </nav>
-
-        {/* Bottom nav */}
-        <div className="space-y-0.5 border-t border-border px-3 py-3">
-          {bottomItems.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-              activeClassName="bg-foreground text-background hover:bg-foreground hover:text-background font-medium"
-            >
-              <item.icon className="h-4 w-4" />
-              {item.label}
-            </NavLink>
-          ))}
-        </div>
 
         {/* User */}
         <button

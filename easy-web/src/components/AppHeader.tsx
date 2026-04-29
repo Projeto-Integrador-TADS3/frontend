@@ -41,14 +41,19 @@ const AppHeader = () => {
 
         {/* Nav */}
         <nav className="hidden items-center gap-6 md:flex">
-          {["Dashboard", "Clientes", "Propostas", "Catálogo"].map((item) => (
+          {[
+            { label: "Dashboard", to: "/admin" },
+            { label: "Clientes", to: "/admin/clientes" },
+            { label: "Propostas", to: "/propostas" },
+            { label: "Catalogo", to: "/admin/equipamentos" },
+          ].map((item) => (
             <NavLink
-              key={item}
-              to={item === "Propostas" ? "/propostas" : "#"}
+              key={item.to}
+              to={item.to}
               className="text-sm text-muted-foreground transition-colors hover:text-foreground"
               activeClassName="text-foreground font-semibold border-b-2 border-foreground pb-0.5"
             >
-              {item}
+              {item.label}
             </NavLink>
           ))}
         </nav>

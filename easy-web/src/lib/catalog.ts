@@ -2,6 +2,11 @@ import { authFetch } from "@/lib/auth";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL ?? "";
 
+export interface ManufacturerDto {
+  id: string;
+  name: string;
+}
+
 export interface EquipmentDto {
   id: string;
   name: string;
@@ -20,6 +25,8 @@ export interface CreateEquipmentPayload {
   scope: string;
   isActive: boolean;
 }
+
+export type UpdateEquipmentPayload = CreateEquipmentPayload;
 
 export interface ServiceDto {
   id: string;
@@ -44,6 +51,7 @@ export interface UserDto {
   name: string;
   email: string;
   role: string;
+  cpf?: string;
 }
 
 export interface CreateServicePayload {
@@ -54,6 +62,98 @@ export interface CreateServicePayload {
   type: number;
 }
 
+export interface UpdateServicePayload {
+  description: string;
+  price: number;
+  deadlineDays: number;
+  type: number;
+}
+
+export interface CreateClientPayload {
+  name: string;
+  cnpj: string;
+  email: string;
+  phone: string;
+  address: string;
+}
+
+export type UpdateClientPayload = CreateClientPayload;
+
+export interface CreateManufacturerPayload {
+  name: string;
+}
+
+export interface ProposalServiceDto {
+  serviceId: string;
+  priceAtTime: number;
+}
+
+export interface ProposalDto {
+  id: string;
+  clientId: string;
+  userId: string;
+  status: number | string;
+  totalPrice: number;
+  items: ProposalServiceDto[];
+}
+
+export interface CreateProposalPayload {
+  clientId: string;
+  userId?: string;
+  serviceIds: string[];
+}
+
+export interface HealthCheckDto {
+  status: string;
+  message: string;
+  timestamp: string;
+}
+
+export interface SystemStatusDto {
+  environment: string;
+  version: string;
+  databaseStatus: string;
+  timestamp: string;
+}
+
+export const PROPOSAL_STATUS_LABELS: Record<number, string> = {
+  1: "Emitida",
+  2: "Aprovada",
+  3: "Reprovada",
+};
+
+export const SERVICE_TYPE_LABELS: Record<number, string> = {
+  1: "Interno",
+  2: "Externo",
+};
+
+export const getProposalStatusLabel = (status: number | string) => {
+  const numericStatus = Number(status);
+  return PROPOSAL_STATUS_LABELS[numericStatus] ?? String(status);
+};
+
+export const getServiceTypeLabel = (type: number | string) => {
+  const numericType = Number(type);
+  return SERVICE_TYPE_LABELS[numericType] ?? String(type);
+};
+
+export const getProposalStatusClass = (status: number | string) => {
+  const numericStatus = Number(status);
+
+  if (numericStatus === 2) {
+    return "bg-emerald-100 text-emerald-700";
+  }
+
+  if (numericStatus === 3) {
+    return "bg-red-100 text-red-700";
+  }
+
+  return "bg-amber-100 text-amber-700";
+};
+
+export const formatCurrency = (value: number) =>
+  value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
 const readErrorMessage = async (response: Response) => {
   try {
     const body = await response.json();
@@ -61,16 +161,6 @@ const readErrorMessage = async (response: Response) => {
   } catch {
     return "Nao foi possivel concluir a operacao.";
   }
-};
-
-const apiGet = async <T>(path: string): Promise<T> => {
-  const response = await fetch(`${API_BASE_URL}${path}`);
-
-  if (!response.ok) {
-    throw new Error(await readErrorMessage(response));
-  }
-
-  return response.json();
 };
 
 const unwrapCollection = <T>(payload: T[] | { $values?: T[] } | null): T[] => {
@@ -81,61 +171,197 @@ const unwrapCollection = <T>(payload: T[] | { $values?: T[] } | null): T[] => {
   return payload?.$values ?? [];
 };
 
+const buildQuery = (params: Record<string, string | number | boolean | undefined>) => {
+  const searchParams = new URLSearchParams();
+
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== "") {
+      searchParams.set(key, String(value));
+    }
+  });
+
+  const query = searchParams.toString();
+  return query ? `?${query}` : "";
+};
+
+const request = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
+  const response = await authFetch(path, init);
+
+  if (!response.ok) {
+    throw new Error(await readErrorMessage(response));
+  }
+
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
+  return response.json();
+};
+
+const publicRequest = async <T>(path: string): Promise<T> => {
+  const response = await fetch(`${API_BASE_URL}${path}`);
+
+  if (!response.ok) {
+    throw new Error(await readErrorMessage(response));
+  }
+
+  return response.json();
+};
+
+const jsonBody = (payload: unknown): RequestInit => ({
+  headers: {
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify(payload),
+});
+
+export const getHealthCheck = async (): Promise<HealthCheckDto> =>
+  publicRequest<HealthCheckDto>("/api/health/check");
+
+export const getSystemStatus = async (): Promise<SystemStatusDto> =>
+  publicRequest<SystemStatusDto>("/api/health/status");
+
 export const getClients = async (): Promise<ClientDto[]> => {
-  const payload = await apiGet<ClientDto[] | { $values?: ClientDto[] }>("/api/clients");
+  const payload = await request<ClientDto[] | { $values?: ClientDto[] }>("/api/clients");
   return unwrapCollection(payload);
 };
 
-export const getEquipments = async (): Promise<EquipmentDto[]> => {
-  const payload = await apiGet<EquipmentDto[] | { $values?: EquipmentDto[] }>(
-    "/api/equipment",
+export const getClient = async (id: string): Promise<ClientDto> =>
+  request<ClientDto>(`/api/clients/${id}`);
+
+export const createClient = async (payload: CreateClientPayload): Promise<ClientDto> =>
+  request<ClientDto>("/api/clients", {
+    method: "POST",
+    ...jsonBody(payload),
+  });
+
+export const updateClient = async (
+  id: string,
+  payload: UpdateClientPayload,
+): Promise<ClientDto> =>
+  request<ClientDto>(`/api/clients/${id}`, {
+    method: "PUT",
+    ...jsonBody(payload),
+  });
+
+export const deleteClient = async (id: string): Promise<void> =>
+  request<void>(`/api/clients/${id}`, {
+    method: "DELETE",
+  });
+
+export const getManufacturers = async (): Promise<ManufacturerDto[]> => {
+  const payload = await request<ManufacturerDto[] | { $values?: ManufacturerDto[] }>(
+    "/api/manufacturers",
   );
   return unwrapCollection(payload);
 };
 
-export const getUsers = async (): Promise<UserDto[]> => {
-  const response = await authFetch("/api/users");
+export const createManufacturer = async (
+  payload: CreateManufacturerPayload,
+): Promise<ManufacturerDto> =>
+  request<ManufacturerDto>("/api/manufacturers", {
+    method: "POST",
+    ...jsonBody(payload),
+  });
 
-  if (!response.ok) {
-    throw new Error(await readErrorMessage(response));
-  }
-
-  const payload = (await response.json()) as UserDto[] | { $values?: UserDto[] };
+export const getEquipments = async (params: {
+  search?: string;
+  manufacturerId?: string;
+  includeInactive?: boolean;
+} = {}): Promise<EquipmentDto[]> => {
+  const payload = await request<EquipmentDto[] | { $values?: EquipmentDto[] }>(
+    `/api/equipment${buildQuery(params)}`,
+  );
   return unwrapCollection(payload);
 };
 
+export const getEquipment = async (id: string): Promise<EquipmentDto> =>
+  request<EquipmentDto>(`/api/equipment/${id}`);
+
 export const createEquipment = async (
   payload: CreateEquipmentPayload,
-): Promise<EquipmentDto> => {
-  const response = await authFetch("/api/equipment", {
+): Promise<EquipmentDto> =>
+  request<EquipmentDto>("/api/equipment", {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
+    ...jsonBody(payload),
   });
 
-  if (!response.ok) {
-    throw new Error(await readErrorMessage(response));
-  }
+export const updateEquipment = async (
+  id: string,
+  payload: UpdateEquipmentPayload,
+): Promise<EquipmentDto> =>
+  request<EquipmentDto>(`/api/equipment/${id}`, {
+    method: "PUT",
+    ...jsonBody(payload),
+  });
 
-  return response.json();
+export const toggleEquipment = async (id: string): Promise<EquipmentDto> =>
+  request<EquipmentDto>(`/api/equipment/${id}/toggle`, {
+    method: "PATCH",
+  });
+
+export const getServices = async (params: { equipmentId?: string } = {}) => {
+  const payload = await request<ServiceDto[] | { $values?: ServiceDto[] }>(
+    `/api/services${buildQuery(params)}`,
+  );
+  return unwrapCollection(payload);
 };
+
+export const getService = async (id: string): Promise<ServiceDto> =>
+  request<ServiceDto>(`/api/services/${id}`);
 
 export const createService = async (
   payload: CreateServicePayload,
-): Promise<ServiceDto> => {
-  const response = await authFetch("/api/services", {
+): Promise<ServiceDto> =>
+  request<ServiceDto>("/api/services", {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
+    ...jsonBody(payload),
   });
 
-  if (!response.ok) {
-    throw new Error(await readErrorMessage(response));
-  }
+export const updateService = async (
+  id: string,
+  payload: UpdateServicePayload,
+): Promise<ServiceDto> =>
+  request<ServiceDto>(`/api/services/${id}`, {
+    method: "PUT",
+    ...jsonBody(payload),
+  });
 
-  return response.json();
+export const getProposals = async (): Promise<ProposalDto[]> => {
+  const payload = await request<ProposalDto[] | { $values?: ProposalDto[] }>(
+    "/api/proposals",
+  );
+  return unwrapCollection(payload);
 };
+
+export const getProposal = async (id: string): Promise<ProposalDto> =>
+  request<ProposalDto>(`/api/proposals/${id}`);
+
+export const createProposal = async (
+  payload: CreateProposalPayload,
+): Promise<ProposalDto> =>
+  request<ProposalDto>("/api/proposals", {
+    method: "POST",
+    ...jsonBody(payload),
+  });
+
+export const approveProposal = async (
+  id: string,
+  clientId: string,
+): Promise<ProposalDto> =>
+  request<ProposalDto>(`/api/proposals/${id}/approve`, {
+    method: "POST",
+    ...jsonBody({ clientId }),
+  });
+
+export const rejectProposal = async (
+  id: string,
+  clientId: string,
+): Promise<ProposalDto> =>
+  request<ProposalDto>(`/api/proposals/${id}/reject`, {
+    method: "POST",
+    ...jsonBody({ clientId }),
+  });
+
+export const getUserById = async (id: string): Promise<UserDto> =>
+  request<UserDto>(`/api/users/${id}`);

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, Mail, Lock, User, UserPlus } from "lucide-react";
+import { ArrowLeft, IdCard, Mail, Lock, User, UserPlus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import AdminLayout from "@/components/AdminLayout";
 import { registerUser } from "@/lib/auth";
@@ -8,6 +8,7 @@ const CreateAccount = () => {
   const navigate = useNavigate();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [cpf, setCpf] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -18,6 +19,7 @@ const CreateAccount = () => {
   const isValid =
     name.trim() &&
     email.trim() &&
+    cpf.replace(/\D/g, "").length === 11 &&
     password.length >= 8 &&
     confirmPassword &&
     passwordsMatch;
@@ -38,6 +40,7 @@ const CreateAccount = () => {
       await registerUser({
         name: name.trim(),
         email: email.trim(),
+        cpf: cpf.replace(/\D/g, ""),
         password,
         confirmPassword,
       });
@@ -45,6 +48,7 @@ const CreateAccount = () => {
       setMessage("Usuario cadastrado com sucesso.");
       setName("");
       setEmail("");
+      setCpf("");
       setPassword("");
       setConfirmPassword("");
     } catch (error) {
@@ -109,6 +113,22 @@ const CreateAccount = () => {
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                   placeholder="usuario@easy.com"
+                  className="w-full rounded-lg border border-[#E2E8F0] bg-transparent py-3 pl-9 pr-4 text-sm outline-none transition-colors focus:border-foreground"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-sm font-bold text-[#334155]">
+                CPF
+              </label>
+              <div className="relative">
+                <IdCard className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  type="text"
+                  value={cpf}
+                  onChange={(event) => setCpf(event.target.value)}
+                  placeholder="Somente numeros"
                   className="w-full rounded-lg border border-[#E2E8F0] bg-transparent py-3 pl-9 pr-4 text-sm outline-none transition-colors focus:border-foreground"
                 />
               </div>

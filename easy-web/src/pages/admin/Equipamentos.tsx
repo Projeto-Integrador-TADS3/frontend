@@ -1,31 +1,33 @@
 import { useEffect, useMemo, useState } from "react";
 import AdminLayout from "@/components/AdminLayout";
-import {
-  Pencil,
-  Trash2,
-  Eye,
-  ChevronLeft,
-  ChevronRight,
-  Search,
-  Plus,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, Pencil, Plus, Power, Search } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { EquipmentDto, getEquipments } from "@/lib/catalog";
+import {
+  EquipmentDto,
+  getEquipments,
+  getManufacturers,
+  ManufacturerDto,
+  toggleEquipment,
+} from "@/lib/catalog";
 
 const Equipamentos = () => {
   const navigate = useNavigate();
   const [equipments, setEquipments] = useState<EquipmentDto[]>([]);
+  const [manufacturers, setManufacturers] = useState<ManufacturerDto[]>([]);
   const [search, setSearch] = useState("");
   const [isLoading, setIsLoading] = useState(true);
+  const [updatingId, setUpdatingId] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
+  const [message, setMessage] = useState("");
 
   useEffect(() => {
     let isMounted = true;
 
-    getEquipments()
-      .then((items) => {
+    Promise.all([getEquipments({ includeInactive: true }), getManufacturers()])
+      .then(([equipmentItems, manufacturerItems]) => {
         if (isMounted) {
-          setEquipments(items);
+          setEquipments(equipmentItems);
+          setManufacturers(manufacturerItems);
         }
       })
       .catch((error) => {
@@ -48,6 +50,11 @@ const Equipamentos = () => {
     };
   }, []);
 
+  const manufacturerById = useMemo(
+    () => new Map(manufacturers.map((manufacturer) => [manufacturer.id, manufacturer])),
+    [manufacturers],
+  );
+
   const filteredEquipments = useMemo(() => {
     const term = search.trim().toLowerCase();
 
@@ -58,7 +65,7 @@ const Equipamentos = () => {
     return equipments.filter((equipment) =>
       [
         equipment.name,
-        equipment.manufacturerId,
+        manufacturerById.get(equipment.manufacturerId)?.name,
         equipment.model,
         equipment.requirement,
         equipment.scope,
@@ -66,17 +73,35 @@ const Equipamentos = () => {
         .filter(Boolean)
         .some((value) => value.toLowerCase().includes(term)),
     );
-  }, [equipments, search]);
+  }, [equipments, manufacturerById, search]);
+
+  const handleToggle = async (equipment: EquipmentDto) => {
+    setUpdatingId(equipment.id);
+    setMessage("");
+    setErrorMessage("");
+
+    try {
+      const updated = await toggleEquipment(equipment.id);
+      setEquipments((current) =>
+        current.map((item) => (item.id === updated.id ? updated : item)),
+      );
+      setMessage(`Equipamento ${updated.isActive ? "ativado" : "desativado"} com sucesso.`);
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Nao foi possivel atualizar o equipamento.",
+      );
+    } finally {
+      setUpdatingId("");
+    }
+  };
 
   return (
     <AdminLayout title="Equipamentos">
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="font-heading text-2xl font-bold tracking-tight">
-            Equipamentos
-          </h1>
+          <h1 className="font-heading text-2xl font-bold tracking-tight">Equipamentos</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Consulte os equipamentos cadastrados no backend.
+            Consulte equipamentos, fabricantes e status cadastrados no backend.
           </p>
         </div>
         <button
@@ -98,6 +123,12 @@ const Equipamentos = () => {
           className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
         />
       </div>
+
+      {message && (
+        <p className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
+          {message}
+        </p>
+      )}
 
       {errorMessage && (
         <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
@@ -143,12 +174,11 @@ const Equipamentos = () => {
                     className="border-b border-border last:border-0 transition-colors hover:bg-accent/30"
                   >
                     <td className="px-6 py-4 font-medium">{equipment.name}</td>
-                    <td className="px-6 py-4 font-mono text-xs text-muted-foreground">
-                      {equipment.manufacturerId}
-                    </td>
                     <td className="px-6 py-4 text-muted-foreground">
-                      {equipment.model}
+                      {manufacturerById.get(equipment.manufacturerId)?.name ??
+                        equipment.manufacturerId}
                     </td>
+                    <td className="px-6 py-4 text-muted-foreground">{equipment.model}</td>
                     <td className="max-w-64 truncate px-6 py-4 text-muted-foreground">
                       {equipment.requirement}
                     </td>
@@ -168,14 +198,22 @@ const Equipamentos = () => {
                     </td>
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-1.5">
-                        <button className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
-                          <Eye className="h-4 w-4" />
-                        </button>
-                        <button className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/admin/equipamentos/${equipment.id}`)}
+                          className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                          aria-label="Editar equipamento"
+                        >
                           <Pencil className="h-4 w-4" />
                         </button>
-                        <button className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive">
-                          <Trash2 className="h-4 w-4" />
+                        <button
+                          type="button"
+                          disabled={updatingId === equipment.id}
+                          onClick={() => handleToggle(equipment)}
+                          className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+                          aria-label="Alternar status do equipamento"
+                        >
+                          <Power className="h-4 w-4" />
                         </button>
                       </div>
                     </td>

@@ -76,7 +76,7 @@ const Index = () => {
         <form className="space-y-5" onSubmit={handleSubmit}>
           <div>
             <label className="mb-1.5 block text-sm font-bold text-[#334155]">
-              E-mail
+              E-mail ou CPF
             </label>
             <div className="relative">
               <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2">
@@ -99,10 +99,10 @@ const Index = () => {
                 </svg>
               </span>
               <input
-                type="email"
+                type="text"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
-                placeholder="exemplo@email.com"
+                placeholder="exemplo@email.com ou 00000000000"
                 onFocus={() => setEmailFocused(true)}
                 onBlur={() => setEmailFocused(false)}
                 className={`w-full rounded-lg border bg-transparent py-3 pl-9 pr-4 text-sm outline-none transition-colors ${

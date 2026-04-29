@@ -33,11 +33,13 @@ const App = () => (
               <Route path="/propostas/:id" element={<PropostaDetalhes />} />
               <Route path="/admin" element={<Dashboard />} />
               <Route path="/admin/propostas" element={<PropostaAdmin />} />
+              <Route path="/admin/propostas/:id" element={<PropostaAdmin />} />
               <Route path="/admin/usuarios" element={<Usuarios />} />
               <Route path="/admin/usuarios/novo" element={<CreateAccount />} />
               <Route path="/admin/clientes" element={<Clientes />} />
               <Route path="/admin/equipamentos" element={<Equipamentos />} />
               <Route path="/admin/equipamentos/novo" element={<CadastrarEquipamento />} />
+              <Route path="/admin/equipamentos/:id" element={<CadastrarEquipamento />} />
             </Route>
             <Route path="/criar-conta" element={<Navigate to="/" replace />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}

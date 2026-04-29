@@ -5,13 +5,13 @@ export interface AuthUser {
   name: string;
   email: string;
   role: AuthRole;
+  cpf?: string;
 }
 
 export interface AuthSession {
   token: string;
   refreshToken?: string;
   user: AuthUser;
-  isMockAdmin?: boolean;
 }
 
 export interface LoginCredentials {
@@ -23,14 +23,10 @@ export interface LoginCredentials {
 export interface RegisterPayload {
   name: string;
   email: string;
+  cpf: string;
   password: string;
   confirmPassword: string;
 }
-
-export const MOCK_ADMIN = {
-  email: "admin@easy.com",
-  password: "Admin@123",
-};
 
 const AUTH_STORAGE_KEY = "easy.auth.session";
 const API_BASE_URL = import.meta.env.VITE_API_URL ?? "";
@@ -38,29 +34,54 @@ const API_BASE_URL = import.meta.env.VITE_API_URL ?? "";
 const getStorage = (rememberMe = true) =>
   rememberMe ? window.localStorage : window.sessionStorage;
 
-const normalizeUser = (payload: any): AuthUser => {
-  const user = payload?.user ?? payload;
+type UnknownRecord = Record<string, unknown>;
+
+const asRecord = (value: unknown): UnknownRecord =>
+  value && typeof value === "object" ? (value as UnknownRecord) : {};
+
+const getStringValue = (value: unknown, fallback = "") => {
+  if (typeof value === "string") {
+    return value;
+  }
+
+  if (value === undefined || value === null) {
+    return fallback;
+  }
+
+  return String(value);
+};
+
+const normalizeUser = (payload: unknown): AuthUser => {
+  const payloadRecord = asRecord(payload);
+  const user = asRecord(payloadRecord.user ?? payload);
 
   return {
-    id: String(user?.id ?? user?.userId ?? "mock-admin"),
-    name: user?.name ?? user?.nome ?? "Admin EASY",
-    email: user?.email ?? MOCK_ADMIN.email,
-    role: user?.role ?? user?.perfil ?? "Engenheiro",
+    id: getStringValue(user.id ?? user.userId),
+    name: getStringValue(user.name ?? user.nome, "Usuario"),
+    email: getStringValue(user.email),
+    role: getStringValue(user.role ?? user.perfil, "Engenheiro"),
+    cpf: user.cpf ? getStringValue(user.cpf) : undefined,
   };
 };
 
-const normalizeSession = (payload: any): AuthSession => ({
-  token: payload?.token ?? payload?.accessToken ?? payload?.jwt ?? "",
-  refreshToken: payload?.refreshToken,
-  user: normalizeUser(payload?.user ?? payload),
-});
+const normalizeSession = (payload: unknown): AuthSession => {
+  const payloadRecord = asRecord(payload);
+
+  return {
+    token: getStringValue(payloadRecord.token ?? payloadRecord.accessToken ?? payloadRecord.jwt),
+    refreshToken: payloadRecord.refreshToken
+      ? getStringValue(payloadRecord.refreshToken)
+      : undefined,
+    user: normalizeUser(payloadRecord.user ?? payload),
+  };
+};
 
 const readErrorMessage = async (response: Response) => {
   try {
     const body = await response.json();
-    return body?.message ?? body?.title ?? "Não foi possível concluir a operação.";
+    return body?.message ?? body?.title ?? "Nao foi possivel concluir a operacao.";
   } catch {
-    return "Não foi possível concluir a operação.";
+    return "Nao foi possivel concluir a operacao.";
   }
 };
 
@@ -100,7 +121,7 @@ const wasRemembered = () => Boolean(window.localStorage.getItem(AUTH_STORAGE_KEY
 export const refreshSession = async (): Promise<AuthSession | null> => {
   const session = getStoredSession();
 
-  if (!session?.refreshToken || session.isMockAdmin) {
+  if (!session?.refreshToken) {
     return null;
   }
 
@@ -155,30 +176,21 @@ export const login = async ({
   password,
   rememberMe = true,
 }: LoginCredentials): Promise<AuthSession> => {
-  if (
-    email.trim().toLowerCase() === MOCK_ADMIN.email &&
-    password === MOCK_ADMIN.password
-  ) {
-    return {
-      token: "mock-admin-token",
-      refreshToken: "mock-admin-refresh-token",
-      isMockAdmin: true,
-      user: {
-        id: "mock-admin",
-        name: "Admin EASY",
-        email: MOCK_ADMIN.email,
-        role: "Admin",
-      },
-    };
-  }
+  const identifier = email.trim();
+  const isEmailLogin = identifier.includes("@");
 
-  const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
+  const response = await fetch(
+    `${API_BASE_URL}${isEmailLogin ? "/api/auth/login" : "/api/auth/login/cpf"}`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(
+        isEmailLogin ? { email: identifier, password } : { cpf: identifier, password },
+      ),
     },
-    body: JSON.stringify({ email, password }),
-  });
+  );
 
   if (!response.ok) {
     throw new Error(await readErrorMessage(response));
