@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Info, Plus, Save, Wrench, X } from "lucide-react";
+import { ArrowLeft, Info, Plus, Save, Trash2, Wrench, X } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import AdminLayout from "@/components/AdminLayout";
 import {
   createEquipment,
   createManufacturer,
   createService,
+  deleteManufacturer,
+  deleteService,
   EquipmentDto,
   getEquipment,
   getManufacturers,
@@ -14,6 +16,7 @@ import {
   ManufacturerDto,
   ServiceDto,
   updateEquipment,
+  updateManufacturer,
   updateService,
 } from "@/lib/catalog";
 
@@ -39,9 +42,13 @@ const CadastrarEquipamento = () => {
   const [serviceForm, setServiceForm] = useState(emptyServiceForm);
   const [editingServiceId, setEditingServiceId] = useState<string | null>(null);
   const [newManufacturerName, setNewManufacturerName] = useState("");
+  const [manufacturerNameDraft, setManufacturerNameDraft] = useState("");
   const [isLoading, setIsLoading] = useState(Boolean(id));
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isCreatingManufacturer, setIsCreatingManufacturer] = useState(false);
+  const [isUpdatingManufacturer, setIsUpdatingManufacturer] = useState(false);
+  const [isDeletingManufacturer, setIsDeletingManufacturer] = useState(false);
+  const [deletingServiceId, setDeletingServiceId] = useState("");
   const [message, setMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
 
@@ -72,6 +79,10 @@ const CadastrarEquipamento = () => {
 
           setName(equipment.name);
           setManufacturerId(equipment.manufacturerId);
+          setManufacturerNameDraft(
+            manufacturerItems.find((manufacturer) => manufacturer.id === equipment.manufacturerId)
+              ?.name ?? "",
+          );
           setModel(equipment.model);
           setRequirement(equipment.requirement);
           setScope(equipment.scope);
@@ -102,6 +113,9 @@ const CadastrarEquipamento = () => {
     serviceForm.description.trim() || serviceForm.price.trim() || serviceForm.deadlineDays.trim();
   const canSubmit =
     name.trim() && manufacturerId && model.trim() && requirement.trim() && scope.trim();
+  const selectedManufacturer = manufacturers.find(
+    (manufacturer) => manufacturer.id === manufacturerId,
+  );
 
   const resetEquipmentForm = () => {
     setName("");
@@ -131,6 +145,7 @@ const CadastrarEquipamento = () => {
       const created = await createManufacturer({ name: newManufacturerName.trim() });
       setManufacturers((current) => [...current, created].sort((a, b) => a.name.localeCompare(b.name)));
       setManufacturerId(created.id);
+      setManufacturerNameDraft(created.name);
       setNewManufacturerName("");
       setMessage("Fabricante cadastrado com sucesso.");
     } catch (error) {
@@ -139,6 +154,67 @@ const CadastrarEquipamento = () => {
       );
     } finally {
       setIsCreatingManufacturer(false);
+    }
+  };
+
+  const handleUpdateManufacturer = async () => {
+    setMessage("");
+    setErrorMessage("");
+
+    if (!manufacturerId || !manufacturerNameDraft.trim()) {
+      return;
+    }
+
+    setIsUpdatingManufacturer(true);
+
+    try {
+      const updated = await updateManufacturer(manufacturerId, {
+        name: manufacturerNameDraft.trim(),
+      });
+      setManufacturers((current) =>
+        current
+          .map((manufacturer) => (manufacturer.id === updated.id ? updated : manufacturer))
+          .sort((a, b) => a.name.localeCompare(b.name)),
+      );
+      setMessage("Fabricante atualizado com sucesso.");
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Nao foi possivel atualizar o fabricante.",
+      );
+    } finally {
+      setIsUpdatingManufacturer(false);
+    }
+  };
+
+  const handleDeleteManufacturer = async () => {
+    if (!selectedManufacturer) {
+      return;
+    }
+
+    const confirmed = window.confirm(`Excluir o fabricante ${selectedManufacturer.name}?`);
+
+    if (!confirmed) {
+      return;
+    }
+
+    setIsDeletingManufacturer(true);
+    setMessage("");
+    setErrorMessage("");
+
+    try {
+      await deleteManufacturer(selectedManufacturer.id);
+      setManufacturers((current) =>
+        current.filter((manufacturer) => manufacturer.id !== selectedManufacturer.id),
+      );
+      setManufacturerId("");
+      setManufacturerNameDraft("");
+      setMessage("Fabricante excluido com sucesso.");
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Nao foi possivel excluir o fabricante.",
+      );
+    } finally {
+      setIsDeletingManufacturer(false);
     }
   };
 
@@ -268,6 +344,33 @@ const CadastrarEquipamento = () => {
     setErrorMessage("");
   };
 
+  const handleDeleteService = async (service: ServiceDto) => {
+    const confirmed = window.confirm(`Excluir o servico ${service.description}?`);
+
+    if (!confirmed) {
+      return;
+    }
+
+    setDeletingServiceId(service.id);
+    setMessage("");
+    setErrorMessage("");
+
+    try {
+      await deleteService(service.id);
+      setServices((current) => current.filter((item) => item.id !== service.id));
+      if (editingServiceId === service.id) {
+        resetServiceForm();
+      }
+      setMessage("Servico excluido com sucesso.");
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Nao foi possivel excluir o servico.",
+      );
+    } finally {
+      setDeletingServiceId("");
+    }
+  };
+
   return (
     <AdminLayout title={isEditing ? "Editar Equipamento" : "Cadastro de Equipamentos"}>
       <button
@@ -331,7 +434,13 @@ const CadastrarEquipamento = () => {
                 <label className="mb-1.5 block text-sm font-medium">Fabricante</label>
                 <select
                   value={manufacturerId}
-                  onChange={(event) => setManufacturerId(event.target.value)}
+                  onChange={(event) => {
+                    const nextId = event.target.value;
+                    setManufacturerId(nextId);
+                    setManufacturerNameDraft(
+                      manufacturers.find((manufacturer) => manufacturer.id === nextId)?.name ?? "",
+                    );
+                  }}
                   className="w-full rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none transition-colors focus:border-foreground"
                 >
                   <option value="">Selecione um fabricante</option>
@@ -372,6 +481,40 @@ const CadastrarEquipamento = () => {
                 {isCreatingManufacturer ? "Salvando..." : "Criar fabricante"}
               </button>
             </div>
+
+            {selectedManufacturer && (
+              <div className="grid grid-cols-1 gap-3 rounded-lg border border-border bg-background p-3 sm:grid-cols-[1fr_auto_auto]">
+                <input
+                  type="text"
+                  value={manufacturerNameDraft}
+                  onChange={(event) => setManufacturerNameDraft(event.target.value)}
+                  placeholder="Nome do fabricante selecionado"
+                  className="rounded-lg border border-border bg-card px-4 py-2.5 text-sm outline-none transition-colors focus:border-foreground"
+                />
+                <button
+                  type="button"
+                  disabled={
+                    !manufacturerNameDraft.trim() ||
+                    manufacturerNameDraft.trim() === selectedManufacturer.name ||
+                    isUpdatingManufacturer
+                  }
+                  onClick={handleUpdateManufacturer}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-border px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Save className="h-4 w-4" />
+                  {isUpdatingManufacturer ? "Salvando..." : "Renomear"}
+                </button>
+                <button
+                  type="button"
+                  disabled={isDeletingManufacturer}
+                  onClick={handleDeleteManufacturer}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-destructive px-4 py-2.5 text-sm font-semibold text-destructive transition-colors hover:bg-destructive/10 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  {isDeletingManufacturer ? "Excluindo..." : "Excluir"}
+                </button>
+              </div>
+            )}
 
             <div>
               <label className="mb-1.5 block text-sm font-medium">Requirement</label>
@@ -509,14 +652,25 @@ const CadastrarEquipamento = () => {
                         })}
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => startEditService(service)}
-                      className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-semibold transition-colors hover:bg-accent"
-                    >
-                      <Wrench className="h-3.5 w-3.5" />
-                      Editar
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => startEditService(service)}
+                        className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-semibold transition-colors hover:bg-accent"
+                      >
+                        <Wrench className="h-3.5 w-3.5" />
+                        Editar
+                      </button>
+                      <button
+                        type="button"
+                        disabled={deletingServiceId === service.id}
+                        onClick={() => handleDeleteService(service)}
+                        className="inline-flex items-center gap-2 rounded-lg border border-destructive px-3 py-2 text-xs font-semibold text-destructive transition-colors hover:bg-destructive/10 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Excluir
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -548,7 +702,8 @@ const CadastrarEquipamento = () => {
         <div>
           <p className="text-sm font-semibold text-blue-800">Contrato do backend</p>
           <p className="text-xs text-blue-700">
-            Equipamentos nao possuem rota de exclusao; use a acao de ativar/desativar na listagem.
+            Exclusoes de fabricantes, equipamentos e servicos podem ser bloqueadas quando ja
+            existem vinculos cadastrados no backend.
           </p>
         </div>
       </div>

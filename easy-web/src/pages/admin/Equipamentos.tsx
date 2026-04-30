@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import AdminLayout from "@/components/AdminLayout";
-import { ChevronLeft, ChevronRight, Pencil, Plus, Power, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pencil, Plus, Power, Search, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import {
+  deleteEquipment,
   EquipmentDto,
   getEquipments,
   getManufacturers,
@@ -17,6 +18,7 @@ const Equipamentos = () => {
   const [search, setSearch] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState("");
+  const [deletingId, setDeletingId] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [message, setMessage] = useState("");
 
@@ -92,6 +94,30 @@ const Equipamentos = () => {
       );
     } finally {
       setUpdatingId("");
+    }
+  };
+
+  const handleDelete = async (equipment: EquipmentDto) => {
+    const confirmed = window.confirm(`Excluir o equipamento ${equipment.name}?`);
+
+    if (!confirmed) {
+      return;
+    }
+
+    setDeletingId(equipment.id);
+    setMessage("");
+    setErrorMessage("");
+
+    try {
+      await deleteEquipment(equipment.id);
+      setEquipments((current) => current.filter((item) => item.id !== equipment.id));
+      setMessage("Equipamento excluido com sucesso.");
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Nao foi possivel excluir o equipamento.",
+      );
+    } finally {
+      setDeletingId("");
     }
   };
 
@@ -214,6 +240,15 @@ const Equipamentos = () => {
                           aria-label="Alternar status do equipamento"
                         >
                           <Power className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={deletingId === equipment.id}
+                          onClick={() => handleDelete(equipment)}
+                          className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:cursor-not-allowed disabled:opacity-40"
+                          aria-label="Excluir equipamento"
+                        >
+                          <Trash2 className="h-4 w-4" />
                         </button>
                       </div>
                     </td>

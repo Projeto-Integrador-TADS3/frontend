@@ -1,14 +1,17 @@
 import { useState } from "react";
-import { ArrowLeft, IdCard, Mail, Lock, User, UserPlus } from "lucide-react";
+import { ArrowLeft, IdCard, Mail, Lock, ShieldCheck, User, UserPlus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import AdminLayout from "@/components/AdminLayout";
-import { registerUser } from "@/lib/auth";
+import { AuthRole, registerUser } from "@/lib/auth";
+
+const roleOptions: AuthRole[] = ["Admin", "Comercial", "Engenheiro"];
 
 const CreateAccount = () => {
   const navigate = useNavigate();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [cpf, setCpf] = useState("");
+  const [role, setRole] = useState<AuthRole>("Engenheiro");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -20,6 +23,7 @@ const CreateAccount = () => {
     name.trim() &&
     email.trim() &&
     cpf.replace(/\D/g, "").length === 11 &&
+    role &&
     password.length >= 8 &&
     confirmPassword &&
     passwordsMatch;
@@ -41,6 +45,7 @@ const CreateAccount = () => {
         name: name.trim(),
         email: email.trim(),
         cpf: cpf.replace(/\D/g, ""),
+        role,
         password,
         confirmPassword,
       });
@@ -49,6 +54,7 @@ const CreateAccount = () => {
       setName("");
       setEmail("");
       setCpf("");
+      setRole("Engenheiro");
       setPassword("");
       setConfirmPassword("");
     } catch (error) {
@@ -131,6 +137,26 @@ const CreateAccount = () => {
                   placeholder="Somente numeros"
                   className="w-full rounded-lg border border-[#E2E8F0] bg-transparent py-3 pl-9 pr-4 text-sm outline-none transition-colors focus:border-foreground"
                 />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-sm font-bold text-[#334155]">
+                Perfil
+              </label>
+              <div className="relative">
+                <ShieldCheck className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <select
+                  value={role}
+                  onChange={(event) => setRole(event.target.value as AuthRole)}
+                  className="w-full rounded-lg border border-[#E2E8F0] bg-transparent py-3 pl-9 pr-4 text-sm outline-none transition-colors focus:border-foreground"
+                >
+                  {roleOptions.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
 
