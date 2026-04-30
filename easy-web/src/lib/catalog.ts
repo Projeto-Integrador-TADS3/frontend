@@ -54,6 +54,13 @@ export interface UserDto {
   cpf?: string;
 }
 
+export interface UpdateUserPayload {
+  name: string;
+  email: string;
+  cpf: string;
+  role: string;
+}
+
 export interface CreateServicePayload {
   equipmentId: string;
   description: string;
@@ -83,6 +90,8 @@ export interface CreateManufacturerPayload {
   name: string;
 }
 
+export type UpdateManufacturerPayload = CreateManufacturerPayload;
+
 export interface ProposalServiceDto {
   serviceId: string;
   priceAtTime: number;
@@ -94,6 +103,8 @@ export interface ProposalDto {
   userId: string;
   status: number | string;
   totalPrice: number;
+  createdAt: string;
+  updatedAt?: string | null;
   items: ProposalServiceDto[];
 }
 
@@ -264,6 +275,23 @@ export const createManufacturer = async (
     ...jsonBody(payload),
   });
 
+export const getManufacturer = async (id: string): Promise<ManufacturerDto> =>
+  request<ManufacturerDto>(`/api/manufacturers/${id}`);
+
+export const updateManufacturer = async (
+  id: string,
+  payload: UpdateManufacturerPayload,
+): Promise<ManufacturerDto> =>
+  request<ManufacturerDto>(`/api/manufacturers/${id}`, {
+    method: "PUT",
+    ...jsonBody(payload),
+  });
+
+export const deleteManufacturer = async (id: string): Promise<void> =>
+  request<void>(`/api/manufacturers/${id}`, {
+    method: "DELETE",
+  });
+
 export const getEquipments = async (params: {
   search?: string;
   manufacturerId?: string;
@@ -300,6 +328,11 @@ export const toggleEquipment = async (id: string): Promise<EquipmentDto> =>
     method: "PATCH",
   });
 
+export const deleteEquipment = async (id: string): Promise<void> =>
+  request<void>(`/api/equipment/${id}`, {
+    method: "DELETE",
+  });
+
 export const getServices = async (params: { equipmentId?: string } = {}) => {
   const payload = await request<ServiceDto[] | { $values?: ServiceDto[] }>(
     `/api/services${buildQuery(params)}`,
@@ -325,6 +358,11 @@ export const updateService = async (
   request<ServiceDto>(`/api/services/${id}`, {
     method: "PUT",
     ...jsonBody(payload),
+  });
+
+export const deleteService = async (id: string): Promise<void> =>
+  request<void>(`/api/services/${id}`, {
+    method: "DELETE",
   });
 
 export const getProposals = async (): Promise<ProposalDto[]> => {
@@ -363,5 +401,29 @@ export const rejectProposal = async (
     ...jsonBody({ clientId }),
   });
 
+export const deleteProposal = async (id: string): Promise<void> =>
+  request<void>(`/api/proposals/${id}`, {
+    method: "DELETE",
+  });
+
+export const getUsers = async (): Promise<UserDto[]> => {
+  const payload = await request<UserDto[] | { $values?: UserDto[] }>("/api/users");
+  return unwrapCollection(payload);
+};
+
 export const getUserById = async (id: string): Promise<UserDto> =>
   request<UserDto>(`/api/users/${id}`);
+
+export const updateUser = async (
+  id: string,
+  payload: UpdateUserPayload,
+): Promise<UserDto> =>
+  request<UserDto>(`/api/users/${id}`, {
+    method: "PUT",
+    ...jsonBody(payload),
+  });
+
+export const deleteUser = async (id: string): Promise<void> =>
+  request<void>(`/api/users/${id}`, {
+    method: "DELETE",
+  });

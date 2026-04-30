@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import AdminLayout from "@/components/AdminLayout";
-import { ArrowLeft, Building, CheckCircle, Info, Mail, Search, User, XCircle } from "lucide-react";
+import { ArrowLeft, Building, Calendar, CheckCircle, Info, Mail, Search, Trash2, User, XCircle } from "lucide-react";
 import {
   approveProposal,
   ClientDto,
+  deleteProposal,
   EquipmentDto,
   formatCurrency,
   getClient,
@@ -26,6 +27,14 @@ import {
 } from "@/lib/catalog";
 
 const shortId = (id: string) => id.slice(0, 8).toUpperCase();
+
+const formatDate = (value?: string | null) => {
+  if (!value) {
+    return "-";
+  }
+
+  return new Date(value).toLocaleDateString("pt-BR");
+};
 
 const getInitials = (name: string) =>
   name
@@ -58,6 +67,7 @@ const PropostaAdmin = () => {
   const [search, setSearch] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+  const [deletingProposalId, setDeletingProposalId] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
 
   useEffect(() => {
@@ -209,6 +219,32 @@ const PropostaAdmin = () => {
     }
   };
 
+  const handleDeleteProposal = async (target: ProposalDto, redirectAfterDelete = false) => {
+    const confirmed = window.confirm(`Excluir a proposta #${shortId(target.id)}?`);
+
+    if (!confirmed) {
+      return;
+    }
+
+    setDeletingProposalId(target.id);
+    setErrorMessage("");
+
+    try {
+      await deleteProposal(target.id);
+      setProposals((current) => current.filter((item) => item.id !== target.id));
+
+      if (redirectAfterDelete) {
+        navigate("/admin/propostas");
+      }
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Nao foi possivel excluir a proposta.",
+      );
+    } finally {
+      setDeletingProposalId("");
+    }
+  };
+
   if (id) {
     const items = getProposalItems(proposal);
 
@@ -243,9 +279,19 @@ const PropostaAdmin = () => {
                   Proposta #{shortId(proposal.id)}
                 </h1>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Responsavel: {user?.name ?? proposal.userId}
+                  Emitida em {formatDate(proposal.createdAt)} - Responsavel:{" "}
+                  {user?.name ?? proposal.userId}
                 </p>
               </div>
+              <button
+                type="button"
+                disabled={deletingProposalId === proposal.id}
+                onClick={() => handleDeleteProposal(proposal, true)}
+                className="inline-flex items-center gap-2 rounded-lg border border-destructive px-4 py-2 text-sm font-semibold text-destructive transition-colors hover:bg-destructive/10 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <Trash2 className="h-4 w-4" />
+                {deletingProposalId === proposal.id ? "Excluindo..." : "Excluir"}
+              </button>
             </div>
 
             <div className="mb-8 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-card p-5">
@@ -310,6 +356,13 @@ const PropostaAdmin = () => {
                       <div>
                         <p className="text-xs text-muted-foreground">Email</p>
                         <p className="text-sm font-semibold">{client?.email ?? "-"}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-start gap-3">
+                      <Calendar className="mt-0.5 h-4 w-4 text-muted-foreground" />
+                      <div>
+                        <p className="text-xs text-muted-foreground">Emissao</p>
+                        <p className="text-sm font-semibold">{formatDate(proposal.createdAt)}</p>
                       </div>
                     </div>
                   </div>
@@ -428,14 +481,16 @@ const PropostaAdmin = () => {
                 <th className="px-6 py-4">Cliente</th>
                 <th className="px-6 py-4">Valor</th>
                 <th className="px-6 py-4">Status</th>
+                <th className="px-6 py-4">Emissao</th>
                 <th className="px-6 py-4">Responsavel</th>
                 <th className="px-6 py-4">Itens</th>
+                <th className="px-6 py-4">Acoes</th>
               </tr>
             </thead>
             <tbody>
               {isLoading && (
                 <tr>
-                  <td className="px-6 py-8 text-center text-muted-foreground" colSpan={6}>
+                  <td className="px-6 py-8 text-center text-muted-foreground" colSpan={8}>
                     Carregando propostas...
                   </td>
                 </tr>
@@ -443,7 +498,7 @@ const PropostaAdmin = () => {
 
               {!isLoading && filteredProposals.length === 0 && (
                 <tr>
-                  <td className="px-6 py-8 text-center text-muted-foreground" colSpan={6}>
+                  <td className="px-6 py-8 text-center text-muted-foreground" colSpan={8}>
                     Nenhuma proposta encontrada.
                   </td>
                 </tr>
@@ -483,10 +538,27 @@ const PropostaAdmin = () => {
                         </span>
                       </td>
                       <td className="px-6 py-4 text-muted-foreground">
+                        {formatDate(item.createdAt)}
+                      </td>
+                      <td className="px-6 py-4 text-muted-foreground">
                         {currentUser?.name ?? shortId(item.userId)}
                       </td>
                       <td className="px-6 py-4 text-muted-foreground">
                         {getProposalItems(item).length}
+                      </td>
+                      <td className="px-6 py-4">
+                        <button
+                          type="button"
+                          disabled={deletingProposalId === item.id}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            handleDeleteProposal(item);
+                          }}
+                          className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:cursor-not-allowed disabled:opacity-40"
+                          aria-label="Excluir proposta"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
                       </td>
                     </tr>
                   );

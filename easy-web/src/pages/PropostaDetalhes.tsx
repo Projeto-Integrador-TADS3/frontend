@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import AppHeader from "@/components/AppHeader";
-import { ArrowLeft, Building, Info, Mail, Phone, User } from "lucide-react";
+import { ArrowLeft, Building, Calendar, Info, Mail, Phone, User } from "lucide-react";
 import {
   approveProposal,
   ClientDto,
@@ -24,6 +24,14 @@ import {
 } from "@/lib/catalog";
 
 const shortId = (id: string) => id.slice(0, 8).toUpperCase();
+
+const formatDate = (value?: string | null) => {
+  if (!value) {
+    return "-";
+  }
+
+  return new Date(value).toLocaleDateString("pt-BR");
+};
 
 type ProposalItemsPayload = ProposalDto["items"] | { $values?: ProposalDto["items"] };
 
@@ -174,7 +182,8 @@ const PropostaDetalhes = () => {
                   Proposta #{shortId(proposal.id)}
                 </h1>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Responsavel: {user?.name ?? proposal.userId}
+                  Emitida em {formatDate(proposal.createdAt)} - Responsavel:{" "}
+                  {user?.name ?? proposal.userId}
                 </p>
               </div>
             </div>
@@ -247,6 +256,13 @@ const PropostaDetalhes = () => {
                       <div>
                         <p className="text-xs text-muted-foreground">Telefone</p>
                         <p className="text-sm font-semibold">{client?.phone ?? "-"}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-start gap-3">
+                      <Calendar className="mt-0.5 h-4 w-4 text-muted-foreground" />
+                      <div>
+                        <p className="text-xs text-muted-foreground">Emissao</p>
+                        <p className="text-sm font-semibold">{formatDate(proposal.createdAt)}</p>
                       </div>
                     </div>
                   </div>

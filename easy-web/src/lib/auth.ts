@@ -24,6 +24,7 @@ export interface RegisterPayload {
   name: string;
   email: string;
   cpf: string;
+  role: AuthRole;
   password: string;
   confirmPassword: string;
 }
