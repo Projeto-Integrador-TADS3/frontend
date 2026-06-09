@@ -16,6 +16,8 @@ import PropostaAdmin from "./pages/admin/PropostaAdmin.tsx";
 import NotFound from "./pages/NotFound.tsx";
 import CreateAccount from "./pages/CriarConta.tsx";
 import Clientes from "./pages/admin/Clientes.tsx";
+import Fabricantes from "./pages/admin/Fabricantes.tsx";
+import Servicos from "./pages/admin/Servicos.tsx";
 
 const queryClient = new QueryClient();
 
@@ -37,6 +39,8 @@ const App = () => (
               <Route path="/admin/usuarios" element={<Usuarios />} />
               <Route path="/admin/usuarios/novo" element={<CreateAccount />} />
               <Route path="/admin/clientes" element={<Clientes />} />
+              <Route path="/admin/fabricantes" element={<Fabricantes />} />
+              <Route path="/admin/servicos" element={<Servicos />} />
               <Route path="/admin/equipamentos" element={<Equipamentos />} />
               <Route path="/admin/equipamentos/novo" element={<CadastrarEquipamento />} />
               <Route path="/admin/equipamentos/:id" element={<CadastrarEquipamento />} />
