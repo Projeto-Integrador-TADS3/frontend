@@ -94,3 +94,34 @@
     font-family: var(--font-heading);
   }
 }
+
+@layer components {
+  .rich-text-editor:empty::before {
+    content: attr(data-placeholder);
+    @apply pointer-events-none text-muted-foreground;
+  }
+
+  .rich-text-editor h1 {
+    @apply mb-2 text-xl font-bold;
+  }
+
+  .rich-text-editor h2 {
+    @apply mb-2 text-lg font-semibold;
+  }
+
+  .rich-text-editor p {
+    @apply mb-2;
+  }
+
+  .rich-text-editor ul {
+    @apply mb-2 list-disc pl-5;
+  }
+
+  .rich-text-editor ol {
+    @apply mb-2 list-decimal pl-5;
+  }
+
+  .rich-text-editor blockquote {
+    @apply mb-2 border-l-2 border-border pl-3 text-muted-foreground;
+  }
+}

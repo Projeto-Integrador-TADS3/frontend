@@ -1,5 +1,5 @@
 import { NavLink } from "@/components/NavLink";
-import { Search, Bell, HelpCircle, LayoutDashboard, FileText, Users, Monitor, LogOut } from "lucide-react";
+import { Search, Bell, HelpCircle, LayoutDashboard, FileText, Users, Monitor, LogOut, Factory, Wrench } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import {
@@ -20,6 +20,8 @@ const navItems = [
   { label: "Painel Principal", icon: LayoutDashboard, to: "/admin" },
   { label: "Propostas", icon: FileText, to: "/admin/propostas" },
   { label: "Clientes", icon: Users, to: "/admin/clientes" },
+  { label: "Fabricantes", icon: Factory, to: "/admin/fabricantes" },
+  { label: "Serviços", icon: Wrench, to: "/admin/servicos" },
   { label: "Equipamentos", icon: Monitor, to: "/admin/equipamentos" },
   { label: "Usuários", icon: Users, to: "/admin/usuarios" },
 ];
@@ -64,6 +66,7 @@ const AdminLayout = ({ children, title }: AdminLayoutProps) => {
             <NavLink
               key={item.to}
               to={item.to}
+              end={item.to === "/admin"}
               className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               activeClassName="bg-foreground text-background hover:bg-foreground hover:text-background font-medium"
             >

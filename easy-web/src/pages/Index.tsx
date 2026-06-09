@@ -102,7 +102,7 @@ const Index = () => {
                 type="text"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
-                placeholder="exemplo@email.com ou 00000000000"
+                placeholder="exemplo@email.com ou CPF"
                 onFocus={() => setEmailFocused(true)}
                 onBlur={() => setEmailFocused(false)}
                 className={`w-full rounded-lg border bg-transparent py-3 pl-9 pr-4 text-sm outline-none transition-colors ${

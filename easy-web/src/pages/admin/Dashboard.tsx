@@ -1,12 +1,38 @@
 import { useEffect, useMemo, useState } from "react";
 import AdminLayout from "@/components/AdminLayout";
-import { Activity, ArrowRight, FileText, Monitor, TrendingUp, Users } from "lucide-react";
+import {
+  Activity,
+  ArrowRight,
+  Banknote,
+  CalendarDays,
+  FileText,
+  Monitor,
+  PackageCheck,
+  TrendingUp,
+  Users,
+} from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Line,
+  LineChart,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import {
   ClientDto,
+  DashboardSummaryDto,
   EquipmentDto,
   formatCurrency,
   getClients,
+  getDashboardSummary,
   getEquipments,
   getHealthCheck,
   getProposalStatusClass,
@@ -39,6 +65,8 @@ const getInitials = (name: string) =>
 
 const shortId = (id: string) => id.slice(0, 8).toUpperCase();
 
+const chartColors = ["#f59e0b", "#10b981", "#ef4444", "#64748b", "#2563eb"];
+
 const Dashboard = () => {
   const navigate = useNavigate();
   const [proposals, setProposals] = useState<ProposalDto[]>([]);
@@ -46,6 +74,7 @@ const Dashboard = () => {
   const [equipments, setEquipments] = useState<EquipmentDto[]>([]);
   const [services, setServices] = useState<ServiceDto[]>([]);
   const [usersById, setUsersById] = useState<Record<string, UserDto>>({});
+  const [dashboardSummary, setDashboardSummary] = useState<DashboardSummaryDto | null>(null);
   const [systemStatus, setSystemStatus] = useState<SystemStatusDto | null>(null);
   const [healthStatus, setHealthStatus] = useState("");
   const [isLoading, setIsLoading] = useState(true);
@@ -59,10 +88,19 @@ const Dashboard = () => {
       getClients(),
       getEquipments({ includeInactive: true }),
       getServices(),
+      getDashboardSummary().catch(() => null),
       getHealthCheck().catch(() => null),
       getSystemStatus().catch(() => null),
     ])
-      .then(async ([proposalItems, clientItems, equipmentItems, serviceItems, health, status]) => {
+      .then(async ([
+        proposalItems,
+        clientItems,
+        equipmentItems,
+        serviceItems,
+        summary,
+        health,
+        status,
+      ]) => {
         const userIds = [...new Set(proposalItems.map((proposal) => proposal.userId))].filter(Boolean);
         const users = await Promise.all(
           userIds.map((userId) => getUserById(userId).catch(() => null)),
@@ -76,6 +114,7 @@ const Dashboard = () => {
         setClients(clientItems);
         setEquipments(equipmentItems);
         setServices(serviceItems);
+        setDashboardSummary(summary);
         setHealthStatus(health?.status ?? "");
         setSystemStatus(status);
         setUsersById(
@@ -115,39 +154,107 @@ const Dashboard = () => {
   const issued = proposals.filter((proposal) => Number(proposal.status) === 1).length;
   const approved = proposals.filter((proposal) => Number(proposal.status) === 2).length;
   const rejected = proposals.filter((proposal) => Number(proposal.status) === 3).length;
+  const approvedRevenue = proposals
+    .filter((proposal) => Number(proposal.status) === 2)
+    .reduce((sum, proposal) => sum + proposal.totalPrice, 0);
+  const averageTicket = proposals.length ? totalRevenue / proposals.length : 0;
+  const internalServices = services.filter((service) => Number(service.type) === 1).length;
+  const externalServices = services.filter((service) => Number(service.type) === 2).length;
   const maxStatusCount = Math.max(issued, approved, rejected, 1);
+  const recentProposals = dashboardSummary?.recentProposals ?? [];
+  const statusChartData =
+    dashboardSummary?.statusBreakdown.map((item) => ({
+      name: getProposalStatusLabel(item.status),
+      value: item.count,
+      revenue: item.revenue,
+    })) ??
+    [
+      { name: "Emitidas", value: issued, revenue: 0 },
+      { name: "Aprovadas", value: approved, revenue: approvedRevenue },
+      { name: "Reprovadas", value: rejected, revenue: 0 },
+    ];
+  const monthlyRevenueData = dashboardSummary?.monthlyRevenue ?? [];
+  const manufacturerData = dashboardSummary?.equipmentsByManufacturer ?? [];
+  const proposalRows =
+    recentProposals.length > 0
+      ? recentProposals.map((proposal) => ({
+          id: proposal.id,
+          clientName: proposal.clientName || `Cliente ${shortId(proposal.clientId)}`,
+          userName: proposal.userName || shortId(proposal.userId),
+          totalPrice: proposal.totalPrice,
+          status: proposal.status,
+          itemsCount: proposal.itemsCount,
+        }))
+      : proposals.slice(0, 8).map((proposal) => {
+          const client = clientById.get(proposal.clientId);
+          const user = usersById[proposal.userId];
+
+          return {
+            id: proposal.id,
+            clientName: client?.name ?? `Cliente ${shortId(proposal.clientId)}`,
+            userName: user?.name ?? shortId(proposal.userId),
+            totalPrice: proposal.totalPrice,
+            status: proposal.status,
+            itemsCount: getProposalItems(proposal).length,
+          };
+        });
+  const conversionRate = dashboardSummary?.totalProposals
+    ? Math.round((dashboardSummary.approvedProposals / dashboardSummary.totalProposals) * 100)
+    : proposals.length
+    ? Math.round((approved / proposals.length) * 100)
+    : 0;
 
   const metrics = [
     {
       label: "Valor em propostas",
-      value: formatCurrency(totalRevenue),
+      value: formatCurrency(dashboardSummary?.totalRevenue ?? totalRevenue),
+      hint: "Total emitido no catalogo comercial",
       icon: TrendingUp,
       color: "bg-blue-50 text-blue-600",
     },
     {
-      label: "Propostas",
-      value: String(proposals.length),
-      icon: FileText,
+      label: "Receita aprovada",
+      value: formatCurrency(dashboardSummary?.approvedRevenue ?? approvedRevenue),
+      hint: `${conversionRate}% de conversao sobre propostas`,
+      icon: Banknote,
       color: "bg-emerald-50 text-emerald-600",
     },
     {
+      label: "Propostas",
+      value: String(dashboardSummary?.totalProposals ?? proposals.length),
+      hint: `${dashboardSummary?.issuedProposals ?? issued} emitidas agora`,
+      icon: FileText,
+      color: "bg-amber-50 text-amber-600",
+    },
+    {
       label: "Clientes",
-      value: String(clients.length),
+      value: String(dashboardSummary?.totalClients ?? clients.length),
+      hint: `Ticket medio ${formatCurrency(dashboardSummary?.averageTicket ?? averageTicket)}`,
       icon: Users,
-      color: "bg-purple-50 text-purple-600",
+      color: "bg-violet-50 text-violet-600",
     },
     {
       label: "Equipamentos ativos",
-      value: `${activeEquipments}/${equipments.length}`,
+      value: `${dashboardSummary?.activeEquipments ?? activeEquipments}/${
+        dashboardSummary?.totalEquipments ?? equipments.length
+      }`,
+      hint: `${dashboardSummary?.totalServices ?? services.length} servicos cadastrados`,
       icon: Monitor,
-      color: "bg-amber-50 text-amber-600",
+      color: "bg-cyan-50 text-cyan-600",
+    },
+    {
+      label: "Servicos externos",
+      value: String(dashboardSummary?.externalServices ?? externalServices),
+      hint: `${dashboardSummary?.internalServices ?? internalServices} internos disponiveis`,
+      icon: PackageCheck,
+      color: "bg-slate-100 text-slate-700",
     },
   ];
 
   const statusSummary = [
-    { label: "Emitidas", value: issued, status: 1 },
-    { label: "Aprovadas", value: approved, status: 2 },
-    { label: "Reprovadas", value: rejected, status: 3 },
+    { label: "Emitidas", value: dashboardSummary?.issuedProposals ?? issued, status: 1 },
+    { label: "Aprovadas", value: dashboardSummary?.approvedProposals ?? approved, status: 2 },
+    { label: "Reprovadas", value: dashboardSummary?.rejectedProposals ?? rejected, status: 3 },
   ];
 
   return (
@@ -173,7 +280,7 @@ const Dashboard = () => {
         </p>
       )}
 
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-6">
         {metrics.map((metric) => (
           <div key={metric.label} className="rounded-xl border border-border bg-card p-5">
             <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${metric.color}`}>
@@ -183,30 +290,80 @@ const Dashboard = () => {
             <p className="mt-1 font-heading text-2xl font-bold">
               {isLoading ? "..." : metric.value}
             </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">{metric.hint}</p>
           </div>
         ))}
       </div>
 
-      <div className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="mb-6 grid grid-cols-1 gap-4 xl:grid-cols-[1fr_1fr_0.9fr]">
         <div className="rounded-xl border border-border bg-card p-6">
           <h3 className="font-heading text-base font-semibold">Propostas por Status</h3>
-          <div className="mt-5 space-y-4">
-            {statusSummary.map((item) => (
-              <div key={item.label}>
-                <div className="mb-1.5 flex items-center justify-between text-sm">
-                  <span className="font-medium">{item.label}</span>
-                  <span className="text-muted-foreground">{item.value}</span>
-                </div>
-                <div className="h-2 rounded-full bg-accent">
-                  <div
-                    className={`h-2 rounded-full ${getProposalStatusClass(item.status)
-                      .split(" ")
-                      .find((className) => className.startsWith("bg-"))}`}
-                    style={{ width: `${(item.value / maxStatusCount) * 100}%` }}
+          <div className="mt-5 grid gap-4 sm:grid-cols-[140px_1fr]">
+            <div className="h-36">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie data={statusChartData} dataKey="value" innerRadius={38} outerRadius={58}>
+                    {statusChartData.map((entry, index) => (
+                      <Cell key={entry.name} fill={chartColors[index % chartColors.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    formatter={(value, name, item) => [
+                      `${value} propostas`,
+                      `${name} - ${formatCurrency(Number(item.payload.revenue ?? 0))}`,
+                    ]}
                   />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="space-y-4">
+              {statusSummary.map((item) => (
+                <div key={item.label}>
+                  <div className="mb-1.5 flex items-center justify-between text-sm">
+                    <span className="font-medium">{item.label}</span>
+                    <span className="text-muted-foreground">{item.value}</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-accent">
+                    <div
+                      className={`h-2 rounded-full ${getProposalStatusClass(item.status)
+                        .split(" ")
+                        .find((className) => className.startsWith("bg-"))}`}
+                      style={{ width: `${(item.value / maxStatusCount) * 100}%` }}
+                    />
+                  </div>
                 </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-border bg-card p-6">
+          <div className="mb-5 flex items-center justify-between">
+            <h3 className="font-heading text-base font-semibold">Receita Mensal</h3>
+            <CalendarDays className="h-4 w-4 text-muted-foreground" />
+          </div>
+          <div className="h-52">
+            {monthlyRevenueData.length === 0 ? (
+              <div className="flex h-full items-center justify-center rounded-lg bg-accent/30 text-sm text-muted-foreground">
+                Sem historico suficiente
               </div>
-            ))}
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={monthlyRevenueData} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                  <XAxis dataKey="month" tickLine={false} axisLine={false} fontSize={11} />
+                  <YAxis tickLine={false} axisLine={false} fontSize={11} width={48} />
+                  <Tooltip formatter={(value) => formatCurrency(Number(value))} />
+                  <Line
+                    type="monotone"
+                    dataKey="revenue"
+                    stroke="#2563eb"
+                    strokeWidth={2}
+                    dot={{ r: 3 }}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            )}
           </div>
         </div>
 
@@ -244,6 +401,95 @@ const Dashboard = () => {
         </div>
       </div>
 
+      <div className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="rounded-xl border border-border bg-card p-6">
+          <h3 className="font-heading text-base font-semibold">Equipamentos por Fabricante</h3>
+          <div className="mt-5 h-64">
+            {manufacturerData.length === 0 ? (
+              <div className="flex h-full items-center justify-center rounded-lg bg-accent/30 text-sm text-muted-foreground">
+                Sem fabricantes para comparar
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={manufacturerData} layout="vertical" margin={{ left: 12, right: 20 }}>
+                  <CartesianGrid strokeDasharray="3 3" horizontal={false} />
+                  <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} />
+                  <YAxis
+                    type="category"
+                    dataKey="manufacturerName"
+                    width={110}
+                    tickLine={false}
+                    axisLine={false}
+                    fontSize={11}
+                  />
+                  <Tooltip />
+                  <Bar dataKey="totalEquipments" name="Total" fill="#2563eb" radius={[0, 6, 6, 0]} />
+                  <Bar dataKey="activeEquipments" name="Ativos" fill="#10b981" radius={[0, 6, 6, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-border bg-card p-6">
+          <h3 className="font-heading text-base font-semibold">Carteira de Servicos</h3>
+          <div className="mt-5 grid gap-3 sm:grid-cols-3">
+            {[
+              {
+                label: "Total",
+                value: dashboardSummary?.totalServices ?? services.length,
+                detail: "Itens ofertados",
+              },
+              {
+                label: "Internos",
+                value: dashboardSummary?.internalServices ?? internalServices,
+                detail: "Execucao interna",
+              },
+              {
+                label: "Externos",
+                value: dashboardSummary?.externalServices ?? externalServices,
+                detail: "Atendimento externo",
+              },
+            ].map((item) => (
+              <div key={item.label} className="rounded-lg border border-border bg-background p-4">
+                <p className="text-xs text-muted-foreground">{item.label}</p>
+                <p className="mt-1 font-heading text-2xl font-bold">{isLoading ? "..." : item.value}</p>
+                <p className="mt-1 text-[11px] text-muted-foreground">{item.detail}</p>
+              </div>
+            ))}
+          </div>
+          <div className="mt-5 rounded-lg bg-accent/40 p-4">
+            <div className="mb-2 flex items-center justify-between text-sm">
+              <span className="font-medium">Cobertura ativa do catalogo</span>
+              <span className="text-muted-foreground">
+                {dashboardSummary?.totalEquipments || equipments.length
+                  ? Math.round(
+                      ((dashboardSummary?.activeEquipments ?? activeEquipments) /
+                        (dashboardSummary?.totalEquipments ?? equipments.length)) *
+                        100,
+                    )
+                  : 0}
+                %
+              </span>
+            </div>
+            <div className="h-2 rounded-full bg-background">
+              <div
+                className="h-2 rounded-full bg-emerald-500"
+                style={{
+                  width: `${
+                    dashboardSummary?.totalEquipments || equipments.length
+                      ? ((dashboardSummary?.activeEquipments ?? activeEquipments) /
+                          (dashboardSummary?.totalEquipments ?? equipments.length)) *
+                        100
+                      : 0
+                  }%`,
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div className="rounded-xl border border-border bg-card p-6">
         <div className="mb-4 flex items-center justify-between">
           <h3 className="font-heading text-base font-semibold">Propostas</h3>
@@ -275,7 +521,7 @@ const Dashboard = () => {
                 </tr>
               )}
 
-              {!isLoading && proposals.length === 0 && (
+              {!isLoading && proposalRows.length === 0 && (
                 <tr>
                   <td className="py-8 text-center text-muted-foreground" colSpan={5}>
                     Nenhuma proposta encontrada.
@@ -284,11 +530,7 @@ const Dashboard = () => {
               )}
 
               {!isLoading &&
-                proposals.slice(0, 5).map((proposal) => {
-                  const client = clientById.get(proposal.clientId);
-                  const user = usersById[proposal.userId];
-                  const clientName = client?.name ?? `Cliente ${shortId(proposal.clientId)}`;
-
+                proposalRows.map((proposal) => {
                   return (
                     <tr
                       key={proposal.id}
@@ -298,9 +540,9 @@ const Dashboard = () => {
                       <td className="py-3.5 pr-4">
                         <div className="flex items-center gap-2.5">
                           <div className="flex h-8 w-8 items-center justify-center rounded-full bg-accent text-xs font-semibold">
-                            {getInitials(clientName) || "CL"}
+                            {getInitials(proposal.clientName) || "CL"}
                           </div>
-                          <span className="font-medium">{clientName}</span>
+                          <span className="font-medium">{proposal.clientName}</span>
                         </div>
                       </td>
                       <td className="py-3.5 pr-4 font-medium">
@@ -316,10 +558,10 @@ const Dashboard = () => {
                         </span>
                       </td>
                       <td className="py-3.5 pr-4 text-muted-foreground">
-                        {user?.name ?? shortId(proposal.userId)}
+                        {proposal.userName}
                       </td>
                       <td className="py-3.5 text-muted-foreground">
-                        {getProposalItems(proposal).length}
+                        {proposal.itemsCount}
                       </td>
                     </tr>
                   );

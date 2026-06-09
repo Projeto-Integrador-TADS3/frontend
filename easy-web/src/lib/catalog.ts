@@ -127,6 +127,58 @@ export interface SystemStatusDto {
   timestamp: string;
 }
 
+export interface DashboardStatusItemDto {
+  status: number;
+  label: string;
+  count: number;
+  revenue: number;
+}
+
+export interface DashboardMonthItemDto {
+  month: string;
+  count: number;
+  revenue: number;
+}
+
+export interface DashboardManufacturerItemDto {
+  manufacturerId: string;
+  manufacturerName: string;
+  totalEquipments: number;
+  activeEquipments: number;
+}
+
+export interface DashboardRecentProposalDto {
+  id: string;
+  clientId: string;
+  clientName: string;
+  userId: string;
+  userName: string;
+  status: number;
+  totalPrice: number;
+  createdAt: string;
+  itemsCount: number;
+}
+
+export interface DashboardSummaryDto {
+  totalProposals: number;
+  issuedProposals: number;
+  approvedProposals: number;
+  rejectedProposals: number;
+  totalRevenue: number;
+  approvedRevenue: number;
+  averageTicket: number;
+  totalClients: number;
+  totalEquipments: number;
+  activeEquipments: number;
+  totalServices: number;
+  internalServices: number;
+  externalServices: number;
+  statusBreakdown: DashboardStatusItemDto[];
+  monthlyRevenue: DashboardMonthItemDto[];
+  equipmentsByManufacturer: DashboardManufacturerItemDto[];
+  recentProposals: DashboardRecentProposalDto[];
+}
+
 export const PROPOSAL_STATUS_LABELS: Record<number, string> = {
   1: "Emitida",
   2: "Aprovada",
@@ -231,6 +283,25 @@ export const getHealthCheck = async (): Promise<HealthCheckDto> =>
 
 export const getSystemStatus = async (): Promise<SystemStatusDto> =>
   publicRequest<SystemStatusDto>("/api/health/status");
+
+export const getDashboardSummary = async (): Promise<DashboardSummaryDto> => {
+  const payload = await request<DashboardSummaryDto & {
+    statusBreakdown?: DashboardStatusItemDto[] | { $values?: DashboardStatusItemDto[] };
+    monthlyRevenue?: DashboardMonthItemDto[] | { $values?: DashboardMonthItemDto[] };
+    equipmentsByManufacturer?:
+      | DashboardManufacturerItemDto[]
+      | { $values?: DashboardManufacturerItemDto[] };
+    recentProposals?: DashboardRecentProposalDto[] | { $values?: DashboardRecentProposalDto[] };
+  }>("/api/dashboard/summary");
+
+  return {
+    ...payload,
+    statusBreakdown: unwrapCollection(payload.statusBreakdown ?? []),
+    monthlyRevenue: unwrapCollection(payload.monthlyRevenue ?? []),
+    equipmentsByManufacturer: unwrapCollection(payload.equipmentsByManufacturer ?? []),
+    recentProposals: unwrapCollection(payload.recentProposals ?? []),
+  };
+};
 
 export const getClients = async (): Promise<ClientDto[]> => {
   const payload = await request<ClientDto[] | { $values?: ClientDto[] }>("/api/clients");
