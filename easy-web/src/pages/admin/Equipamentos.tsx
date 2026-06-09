@@ -11,6 +11,8 @@ import {
   toggleEquipment,
 } from "@/lib/catalog";
 
+const stripHtml = (value: string) => value.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+
 const Equipamentos = () => {
   const navigate = useNavigate();
   const [equipments, setEquipments] = useState<EquipmentDto[]>([]);
@@ -70,7 +72,7 @@ const Equipamentos = () => {
         manufacturerById.get(equipment.manufacturerId)?.name,
         equipment.model,
         equipment.requirement,
-        equipment.scope,
+        stripHtml(equipment.scope),
       ]
         .filter(Boolean)
         .some((value) => value.toLowerCase().includes(term)),
@@ -209,7 +211,7 @@ const Equipamentos = () => {
                       {equipment.requirement}
                     </td>
                     <td className="max-w-64 truncate px-6 py-4 text-muted-foreground">
-                      {equipment.scope}
+                      {stripHtml(equipment.scope)}
                     </td>
                     <td className="px-6 py-4">
                       <span

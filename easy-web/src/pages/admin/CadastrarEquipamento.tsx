@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, Info, Plus, Save, Trash2, Wrench, X } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import AdminLayout from "@/components/AdminLayout";
+import RichTextEditor from "@/components/RichTextEditor";
 import {
   createEquipment,
   createManufacturer,
@@ -529,13 +530,11 @@ const CadastrarEquipamento = () => {
             </div>
 
             <div>
-              <label className="mb-1.5 block text-sm font-medium">Scope</label>
-              <textarea
-                rows={3}
+              <label className="mb-1.5 block text-sm font-medium">Descricao / Escopo</label>
+              <RichTextEditor
                 value={scope}
-                onChange={(event) => setScope(event.target.value)}
-                placeholder="Escopo de uso ou atendimento"
-                className="w-full resize-none rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none transition-colors focus:border-foreground"
+                onChange={setScope}
+                placeholder="Descreva o escopo com titulos, negrito, listas e observacoes tecnicas."
               />
             </div>
 

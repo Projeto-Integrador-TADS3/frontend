@@ -64,6 +64,7 @@ const AdminLayout = ({ children, title }: AdminLayoutProps) => {
             <NavLink
               key={item.to}
               to={item.to}
+              end={item.to === "/admin"}
               className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               activeClassName="bg-foreground text-background hover:bg-foreground hover:text-background font-medium"
             >
