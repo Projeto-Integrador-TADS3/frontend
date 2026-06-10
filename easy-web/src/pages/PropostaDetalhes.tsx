@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import AppHeader from "@/components/AppHeader";
+import AdminLayout from "@/components/AdminLayout";
 import { ArrowLeft, Building, Calendar, Info, Mail, Phone, User } from "lucide-react";
 import {
   approveProposal,
@@ -149,10 +149,7 @@ const PropostaDetalhes = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      <AppHeader />
-
-      <main className="mx-auto max-w-5xl px-6 py-10">
+    <AdminLayout title="Detalhes da Proposta">
         <button
           type="button"
           onClick={() => navigate("/propostas")}
@@ -341,8 +338,7 @@ const PropostaDetalhes = () => {
             </div>
           </>
         )}
-      </main>
-    </div>
+    </AdminLayout>
   );
 };
 

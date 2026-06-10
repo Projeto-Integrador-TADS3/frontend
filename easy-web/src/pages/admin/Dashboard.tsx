@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import AdminLayout from "@/components/AdminLayout";
+import { useAuth } from "@/contexts/AuthContext";
 import {
   Activity,
   ArrowRight,
@@ -69,6 +70,8 @@ const chartColors = ["#f59e0b", "#10b981", "#ef4444", "#64748b", "#2563eb"];
 
 const Dashboard = () => {
   const navigate = useNavigate();
+  const { session } = useAuth();
+  const role = session?.user.role;
   const [proposals, setProposals] = useState<ProposalDto[]>([]);
   const [clients, setClients] = useState<ClientDto[]>([]);
   const [equipments, setEquipments] = useState<EquipmentDto[]>([]);
@@ -266,12 +269,14 @@ const Dashboard = () => {
             Dados operacionais carregados diretamente da API.
           </p>
         </div>
-        <button
-          onClick={() => navigate("/propostas")}
-          className="rounded-lg bg-foreground px-4 py-2 text-sm font-semibold text-background transition-opacity hover:opacity-90"
-        >
-          Nova Proposta
-        </button>
+        {role !== "Engenheiro" && (
+          <button
+            onClick={() => navigate("/propostas")}
+            className="rounded-lg bg-foreground px-4 py-2 text-sm font-semibold text-background transition-opacity hover:opacity-90"
+          >
+            Nova Proposta
+          </button>
+        )}
       </div>
 
       {errorMessage && (

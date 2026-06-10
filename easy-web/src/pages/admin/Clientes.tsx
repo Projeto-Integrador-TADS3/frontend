@@ -8,6 +8,13 @@ import {
   getClients,
   updateClient,
 } from "@/lib/catalog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
 
 const emptyForm = {
   name: "",
@@ -179,80 +186,69 @@ const Clientes = () => {
         </button>
       </div>
 
-      {isFormOpen && (
-        <form
-          onSubmit={handleSubmit}
-          className="mb-6 rounded-xl border border-border bg-card p-5 shadow-sm"
-        >
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <h2 className="font-heading text-base font-semibold">
-              {editingClientId ? "Editar cliente" : "Novo cliente"}
-            </h2>
-            <button
-              type="button"
-              onClick={closeForm}
-              className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-              aria-label="Fechar formulario"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
+      <Dialog open={isFormOpen} onOpenChange={(open) => !open && closeForm()}>
+        <DialogContent className="sm:max-w-[600px]">
+          <form onSubmit={handleSubmit}>
+            <DialogHeader className="mb-4">
+              <DialogTitle>{editingClientId ? "Editar cliente" : "Novo cliente"}</DialogTitle>
+            </DialogHeader>
 
-          <div className="grid gap-4 md:grid-cols-2">
-            <input
-              value={form.name}
-              onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))}
-              placeholder="Razao social"
-              className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
-            />
-            <input
-              value={form.cnpj}
-              onChange={(event) => setForm((current) => ({ ...current, cnpj: event.target.value }))}
-              placeholder="CNPJ"
-              className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
-            />
-            <input
-              type="email"
-              value={form.email}
-              onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))}
-              placeholder="Email"
-              className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
-            />
-            <input
-              value={form.phone}
-              onChange={(event) => setForm((current) => ({ ...current, phone: event.target.value }))}
-              placeholder="Telefone"
-              className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
-            />
-            <input
-              value={form.address}
-              onChange={(event) =>
-                setForm((current) => ({ ...current, address: event.target.value }))
-              }
-              placeholder="Endereco"
-              className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground md:col-span-2"
-            />
-          </div>
+            <div className="grid gap-4 md:grid-cols-2">
+              <input
+                value={form.name}
+                onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))}
+                placeholder="Razao social"
+                className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
+              />
+              <input
+                value={form.cnpj}
+                onChange={(event) => setForm((current) => ({ ...current, cnpj: event.target.value }))}
+                placeholder="CNPJ"
+                className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
+              />
+              <input
+                type="email"
+                value={form.email}
+                onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))}
+                placeholder="Email"
+                className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
+              />
+              <input
+                value={form.phone}
+                onChange={(event) => setForm((current) => ({ ...current, phone: event.target.value }))}
+                placeholder="Telefone"
+                className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
+              />
+              <input
+                value={form.address}
+                onChange={(event) =>
+                  setForm((current) => ({ ...current, address: event.target.value }))
+                }
+                placeholder="Endereco"
+                className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground md:col-span-2"
+              />
+            </div>
 
-          <div className="mt-4 flex justify-end gap-3">
-            <button
-              type="button"
-              onClick={closeForm}
-              className="rounded-lg border border-border px-5 py-2.5 text-sm font-medium transition-colors hover:bg-accent"
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={!canSubmit}
-              className="inline-flex items-center gap-2 rounded-lg bg-foreground px-5 py-2.5 text-sm font-semibold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <Save className="h-4 w-4" />
-              {isSubmitting ? "Salvando..." : "Salvar"}
-            </button>
-          </div>
-        </form>
-      )}
+            <DialogFooter className="mt-6">
+              <button
+                type="button"
+                onClick={closeForm}
+                className="rounded-lg border border-border px-5 py-2.5 text-sm font-medium transition-colors hover:bg-accent"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={!canSubmit}
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-foreground px-5 py-2.5 text-sm font-semibold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <Save className="h-4 w-4" />
+                {isSubmitting ? "Salvando..." : "Salvar"}
+              </button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <div className="mb-4 flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2.5 md:w-80">
         <Search className="h-4 w-4 text-muted-foreground" />

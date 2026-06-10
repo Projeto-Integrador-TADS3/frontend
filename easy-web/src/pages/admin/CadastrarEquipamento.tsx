@@ -21,6 +21,7 @@ const CadastrarEquipamento = () => {
   const [model, setModel] = useState("");
   const [requirement, setRequirement] = useState("");
   const [scope, setScope] = useState("");
+  const [riskAnalysis, setRiskAnalysis] = useState("");
   const [isActive, setIsActive] = useState(true);
   const [manufacturers, setManufacturers] = useState<ManufacturerDto[]>([]);
   const [isLoading, setIsLoading] = useState(Boolean(id));
@@ -48,6 +49,7 @@ const CadastrarEquipamento = () => {
           setModel(equipment.model);
           setRequirement(equipment.requirement);
           setScope(equipment.scope);
+          setRiskAnalysis(equipment.riskAnalysis ?? "");
           setIsActive(equipment.isActive);
         }
       } catch (error) {
@@ -71,7 +73,7 @@ const CadastrarEquipamento = () => {
   }, [id]);
 
   const canSubmit =
-    name.trim() && manufacturerId && model.trim() && requirement.trim() && scope.trim();
+    name.trim() && manufacturerId && model.trim() && requirement.trim() && scope.trim() && riskAnalysis.trim();
 
   const resetEquipmentForm = () => {
     setName("");
@@ -79,6 +81,7 @@ const CadastrarEquipamento = () => {
     setModel("");
     setRequirement("");
     setScope("");
+    setRiskAnalysis("");
     setIsActive(true);
   };
 
@@ -101,6 +104,7 @@ const CadastrarEquipamento = () => {
         model: model.trim(),
         requirement: requirement.trim(),
         scope: scope.trim(),
+        riskAnalysis: riskAnalysis.trim(),
         isActive,
       };
 
@@ -228,6 +232,15 @@ const CadastrarEquipamento = () => {
                 value={scope}
                 onChange={setScope}
                 placeholder="Descreva o escopo com titulos, negrito, listas e observacoes tecnicas."
+              />
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-sm font-medium">Analise de Risco</label>
+              <RichTextEditor
+                value={riskAnalysis}
+                onChange={setRiskAnalysis}
+                placeholder="Descreva a analise de risco do equipamento."
               />
             </div>
 
