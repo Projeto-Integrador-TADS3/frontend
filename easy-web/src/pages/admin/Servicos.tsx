@@ -14,6 +14,13 @@ import {
   getServiceTypeLabel,
   formatCurrency,
 } from "@/lib/catalog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
 
 const emptyForm = {
   equipmentId: "",
@@ -205,120 +212,109 @@ const Servicos = () => {
         </button>
       </div>
 
-      {isFormOpen && (
-        <form
-          onSubmit={handleSubmit}
-          className="mb-6 rounded-xl border border-border bg-card p-5 shadow-sm"
-        >
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <h2 className="font-heading text-base font-semibold">
-              {editingServiceId ? "Editar servico" : "Novo servico"}
-            </h2>
-            <button
-              type="button"
-              onClick={closeForm}
-              className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-              aria-label="Fechar formulario"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
+      <Dialog open={isFormOpen} onOpenChange={(open) => !open && closeForm()}>
+        <DialogContent className="sm:max-w-[600px]">
+          <form onSubmit={handleSubmit}>
+            <DialogHeader className="mb-4">
+              <DialogTitle>{editingServiceId ? "Editar servico" : "Novo servico"}</DialogTitle>
+            </DialogHeader>
 
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="flex flex-col gap-1">
-              <label className="text-xs font-medium text-muted-foreground">Equipamento</label>
-              <select
-                value={form.equipmentId}
-                onChange={(event) =>
-                  setForm((current) => ({ ...current, equipmentId: event.target.value }))
-                }
-                disabled={!!editingServiceId}
-                className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground disabled:cursor-not-allowed disabled:opacity-50"
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="flex flex-col gap-1">
+                <label className="text-xs font-medium text-muted-foreground">Equipamento</label>
+                <select
+                  value={form.equipmentId}
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, equipmentId: event.target.value }))
+                  }
+                  disabled={!!editingServiceId}
+                  className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <option value="">Selecione um equipamento</option>
+                  {equipments.map((equipment) => (
+                    <option key={equipment.id} value={equipment.id}>
+                      {equipment.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label className="text-xs font-medium text-muted-foreground">Descricao</label>
+                <input
+                  value={form.description}
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, description: event.target.value }))
+                  }
+                  placeholder="Descricao do servico"
+                  className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label className="text-xs font-medium text-muted-foreground">Preco (R$)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={form.price}
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, price: event.target.value }))
+                  }
+                  placeholder="0.00"
+                  className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label className="text-xs font-medium text-muted-foreground">Prazo (dias)</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={form.deadlineDays}
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, deadlineDays: event.target.value }))
+                  }
+                  placeholder="0"
+                  className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label className="text-xs font-medium text-muted-foreground">Tipo</label>
+                <select
+                  value={form.type}
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, type: event.target.value }))
+                  }
+                  className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
+                >
+                  <option value="1">Interno</option>
+                  <option value="2">Externo</option>
+                </select>
+              </div>
+            </div>
+
+            <DialogFooter className="mt-6">
+              <button
+                type="button"
+                onClick={closeForm}
+                className="rounded-lg border border-border px-5 py-2.5 text-sm font-medium transition-colors hover:bg-accent"
               >
-                <option value="">Selecione um equipamento</option>
-                {equipments.map((equipment) => (
-                  <option key={equipment.id} value={equipment.id}>
-                    {equipment.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <label className="text-xs font-medium text-muted-foreground">Descricao</label>
-              <input
-                value={form.description}
-                onChange={(event) =>
-                  setForm((current) => ({ ...current, description: event.target.value }))
-                }
-                placeholder="Descricao do servico"
-                className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
-              />
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <label className="text-xs font-medium text-muted-foreground">Preco (R$)</label>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                value={form.price}
-                onChange={(event) =>
-                  setForm((current) => ({ ...current, price: event.target.value }))
-                }
-                placeholder="0.00"
-                className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
-              />
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <label className="text-xs font-medium text-muted-foreground">Prazo (dias)</label>
-              <input
-                type="number"
-                min="0"
-                value={form.deadlineDays}
-                onChange={(event) =>
-                  setForm((current) => ({ ...current, deadlineDays: event.target.value }))
-                }
-                placeholder="0"
-                className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
-              />
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <label className="text-xs font-medium text-muted-foreground">Tipo</label>
-              <select
-                value={form.type}
-                onChange={(event) =>
-                  setForm((current) => ({ ...current, type: event.target.value }))
-                }
-                className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={!canSubmit}
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-foreground px-5 py-2.5 text-sm font-semibold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
               >
-                <option value="1">Interno</option>
-                <option value="2">Externo</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="mt-4 flex justify-end gap-3">
-            <button
-              type="button"
-              onClick={closeForm}
-              className="rounded-lg border border-border px-5 py-2.5 text-sm font-medium transition-colors hover:bg-accent"
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={!canSubmit}
-              className="inline-flex items-center gap-2 rounded-lg bg-foreground px-5 py-2.5 text-sm font-semibold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <Save className="h-4 w-4" />
-              {isSubmitting ? "Salvando..." : "Salvar"}
-            </button>
-          </div>
-        </form>
-      )}
+                <Save className="h-4 w-4" />
+                {isSubmitting ? "Salvando..." : "Salvar"}
+              </button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2.5 md:w-80">

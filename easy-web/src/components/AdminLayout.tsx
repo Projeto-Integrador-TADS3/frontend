@@ -1,6 +1,6 @@
-import { NavLink } from "@/components/NavLink";
-import { Search, Bell, HelpCircle, LayoutDashboard, FileText, Users, Monitor, LogOut, Factory, Wrench } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { NavLink, useNavigate } from "react-router-dom";
+import { Search, HelpCircle, LayoutDashboard, FileText, Users, Monitor, LogOut, Factory, Wrench } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   DropdownMenu,
@@ -10,6 +10,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 
 interface AdminLayoutProps {
   children: React.ReactNode;
@@ -28,6 +36,8 @@ const navItems = [
 
 const AdminLayout = ({ children, title }: AdminLayoutProps) => {
   const navigate = useNavigate();
+  const [searchQuery, setSearchQuery] = useState("");
+  const [isSearchFocused, setIsSearchFocused] = useState(false);
   const { session, signOut } = useAuth();
   const userName = session?.user.name ?? "Usuario";
   const userInitials = userName
@@ -42,6 +52,10 @@ const AdminLayout = ({ children, title }: AdminLayoutProps) => {
     signOut();
     navigate("/", { replace: true });
   };
+
+  const filteredNavItems = navItems.filter((item) =>
+    item.label.toLowerCase().includes(searchQuery.toLowerCase())
+  );
 
   return (
     <div className="flex min-h-screen bg-background">
@@ -99,16 +113,75 @@ const AdminLayout = ({ children, title }: AdminLayoutProps) => {
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-card px-6">
           <h2 className="font-heading text-sm font-semibold">{title}</h2>
           <div className="flex items-center gap-3">
-            <div className="hidden items-center gap-2 rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-muted-foreground md:flex">
-              <Search className="h-3.5 w-3.5" />
-              <span className="text-xs">Buscar no sistema...</span>
+            <div className="relative hidden md:block">
+              <div
+                className={`flex items-center gap-2 rounded-lg border bg-background px-3 py-1.5 text-sm transition-colors ${
+                  isSearchFocused ? "border-foreground" : "border-border"
+                }`}
+              >
+                <Search className="h-3.5 w-3.5 text-muted-foreground" />
+                <input
+                  type="text"
+                  placeholder="Buscar paginas..."
+                  className="w-40 bg-transparent text-xs outline-none placeholder:text-muted-foreground"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onFocus={() => setIsSearchFocused(true)}
+                  onBlur={() => setTimeout(() => setIsSearchFocused(false), 200)}
+                />
+              </div>
+
+              {isSearchFocused && searchQuery && (
+                <div className="absolute right-0 top-full mt-2 w-56 rounded-lg border border-border bg-card p-1 shadow-lg">
+                  {filteredNavItems.length > 0 ? (
+                    filteredNavItems.map((item) => (
+                      <button
+                        key={item.to}
+                        onClick={() => {
+                          navigate(item.to);
+                          setSearchQuery("");
+                        }}
+                        className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-left hover:bg-accent hover:text-foreground"
+                      >
+                        <item.icon className="h-4 w-4 text-muted-foreground" />
+                        {item.label}
+                      </button>
+                    ))
+                  ) : (
+                    <div className="p-3 text-center text-xs text-muted-foreground">
+                      Nenhuma pagina encontrada.
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
-            <button className="relative text-muted-foreground transition-colors hover:text-foreground">
-              <Bell className="h-4.5 w-4.5" />
-            </button>
-            <button className="text-muted-foreground transition-colors hover:text-foreground">
-              <HelpCircle className="h-4.5 w-4.5" />
-            </button>
+
+            <Dialog>
+              <DialogTrigger asChild>
+                <button className="text-muted-foreground transition-colors hover:text-foreground">
+                  <HelpCircle className="h-4.5 w-4.5" />
+                </button>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-[425px]">
+                <DialogHeader>
+                  <DialogTitle>Instrucoes do Sistema</DialogTitle>
+                  <DialogDescription>
+                    Informacoes importantes sobre o uso da plataforma EASY.
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="py-4 text-sm text-muted-foreground">
+                  <p className="mb-2">
+                    <strong className="text-foreground">Perfis de Acesso:</strong>
+                    <br />- <strong>Admin / Comercial:</strong> Podem criar e aprovar propostas, além de acesso total.
+                    <br />- <strong>Engenheiro:</strong> Apenas visualiza propostas e cadastros.
+                  </p>
+                  <p>
+                    Para mais detalhes técnicos, contate o administrador do sistema. 
+                    Nenhuma rota do backend ou infraestrutura foi alterada nesta versao.
+                  </p>
+                </div>
+              </DialogContent>
+            </Dialog>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button

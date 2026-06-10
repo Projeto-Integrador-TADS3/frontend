@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import AdminLayout from "@/components/AdminLayout";
+import { useAuth } from "@/contexts/AuthContext";
 import { ArrowLeft, Building, Calendar, CheckCircle, Info, Mail, Search, Trash2, User, XCircle } from "lucide-react";
 import {
   approveProposal,
@@ -55,6 +56,8 @@ const getProposalItems = (proposal: ProposalDto | null) => {
 const PropostaAdmin = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { session } = useAuth();
+  const role = session?.user.role;
   const [proposals, setProposals] = useState<ProposalDto[]>([]);
   const [proposal, setProposal] = useState<ProposalDto | null>(null);
   const [clients, setClients] = useState<ClientDto[]>([]);
@@ -446,13 +449,15 @@ const PropostaAdmin = () => {
             Consulte propostas emitidas pelo backend.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => navigate("/propostas")}
-          className="rounded-lg bg-foreground px-5 py-2.5 text-sm font-semibold text-background transition-opacity hover:opacity-90"
-        >
-          Nova Proposta
-        </button>
+        {role !== "Engenheiro" && (
+          <button
+            type="button"
+            onClick={() => navigate("/propostas")}
+            className="rounded-lg bg-foreground px-5 py-2.5 text-sm font-semibold text-background transition-opacity hover:opacity-90"
+          >
+            Nova Proposta
+          </button>
+        )}
       </div>
 
       <div className="mb-4 flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2.5 md:w-80">

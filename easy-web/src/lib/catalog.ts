@@ -14,6 +14,7 @@ export interface EquipmentDto {
   model: string;
   requirement: string;
   scope: string;
+  riskAnalysis: string;
   isActive: boolean;
 }
 
@@ -23,6 +24,7 @@ export interface CreateEquipmentPayload {
   model: string;
   requirement: string;
   scope: string;
+  riskAnalysis: string;
   isActive: boolean;
 }
 
