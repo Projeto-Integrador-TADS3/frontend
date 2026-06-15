@@ -52,7 +52,7 @@ const NovaProposta = () => {
       .catch((error) => {
         if (isMounted) {
           setErrorMessage(
-            error instanceof Error ? error.message : "Nao foi possivel carregar os dados.",
+            error instanceof Error ? error.message : "Não foi possível carregar os dados.",
           );
         }
       })
@@ -104,7 +104,7 @@ const NovaProposta = () => {
     setErrorMessage("");
 
     if (!selectedClientId || selectedServices.length === 0) {
-      setErrorMessage("Selecione um cliente e ao menos um servico.");
+      setErrorMessage("Selecione um cliente e ao menos um serviço.");
       return;
     }
 
@@ -120,7 +120,7 @@ const NovaProposta = () => {
       navigate(`/propostas/${proposal.id}`);
     } catch (error) {
       setErrorMessage(
-        error instanceof Error ? error.message : "Nao foi possivel criar a proposta.",
+        error instanceof Error ? error.message : "Não foi possível criar a proposta.",
       );
     } finally {
       setIsSubmitting(false);
@@ -132,7 +132,7 @@ const NovaProposta = () => {
         <div className="mb-8">
           <h1 className="font-heading text-3xl font-bold tracking-tight">Nova Proposta</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Configure cliente e servicos usando os dados cadastrados no backend.
+            Configure cliente e serviços usando os dados cadastrados no backend.
           </p>
         </div>
 
@@ -179,22 +179,22 @@ const NovaProposta = () => {
                   <span className="flex h-7 w-7 items-center justify-center rounded-full bg-foreground text-xs font-bold text-background">
                     2
                   </span>
-                  <h2 className="font-heading text-lg font-semibold">Catalogo de Servicos</h2>
+                  <h2 className="font-heading text-lg font-semibold">Catálogo de Serviços</h2>
                 </div>
                 <span className="rounded-full border border-border px-3 py-1 text-xs font-medium text-muted-foreground">
-                  {services.length} servicos
+                  {services.length} serviços
                 </span>
               </div>
 
               {isLoading && (
                 <p className="rounded-lg border border-border bg-card px-4 py-6 text-center text-sm text-muted-foreground">
-                  Carregando catalogo...
+                  Carregando catálogo...
                 </p>
               )}
 
               {!isLoading && services.length === 0 && (
                 <p className="rounded-lg border border-border bg-card px-4 py-6 text-center text-sm text-muted-foreground">
-                  Nenhum servico cadastrado.
+                  Nenhum serviço cadastrado.
                 </p>
               )}
 
@@ -231,7 +231,7 @@ const NovaProposta = () => {
                           </span>
                         </div>
                         <p className="mt-0.5 text-xs text-muted-foreground">
-                          {serviceTitle || "Equipamento nao encontrado"} -{" "}
+                          {serviceTitle || "Equipamento não encontrado"} -{" "}
                           {getServiceTypeLabel(service.type)} - {service.deadlineDays} dias
                         </p>
                       </div>
@@ -248,7 +248,7 @@ const NovaProposta = () => {
 
               <div className="mt-4 space-y-3">
                 {selected.length === 0 && (
-                  <p className="text-sm text-muted-foreground">Nenhum servico selecionado.</p>
+                  <p className="text-sm text-muted-foreground">Nenhum serviço selecionado.</p>
                 )}
 
                 {selected.map((service) => (

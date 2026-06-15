@@ -58,7 +58,7 @@ const normalizeUser = (payload: unknown): AuthUser => {
 
   return {
     id: getStringValue(user.id ?? user.userId),
-    name: getStringValue(user.name ?? user.nome, "Usuario"),
+    name: getStringValue(user.name ?? user.nome, "Usuário"),
     email: getStringValue(user.email),
     role: getStringValue(user.role ?? user.perfil, "Engenheiro"),
     cpf: user.cpf ? getStringValue(user.cpf) : undefined,
@@ -80,9 +80,9 @@ const normalizeSession = (payload: unknown): AuthSession => {
 const readErrorMessage = async (response: Response) => {
   try {
     const body = await response.json();
-    return body?.message ?? body?.title ?? "Nao foi possivel concluir a operacao.";
+    return body?.message ?? body?.title ?? "Não foi possível concluir a operação.";
   } catch {
-    return "Nao foi possivel concluir a operacao.";
+    return "Não foi possível concluir a operação.";
   }
 };
 

@@ -14,7 +14,7 @@ import {
 const AppHeader = () => {
   const navigate = useNavigate();
   const { session, signOut } = useAuth();
-  const userName = session?.user.name ?? "Usuario";
+  const userName = session?.user.name ?? "Usuário";
   const userInitials = userName
     .split(" ")
     .filter(Boolean)
@@ -45,7 +45,7 @@ const AppHeader = () => {
             { label: "Dashboard", to: "/admin" },
             { label: "Clientes", to: "/admin/clientes" },
             { label: "Propostas", to: "/propostas" },
-            { label: "Catalogo", to: "/admin/equipamentos" },
+            { label: "Catálogo", to: "/admin/equipamentos" },
           ].map((item) => (
             <NavLink
               key={item.to}
@@ -79,7 +79,7 @@ const AppHeader = () => {
             <button
               type="button"
               className="h-8 w-8 overflow-hidden rounded-full bg-muted outline-none ring-offset-background transition-shadow focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-              aria-label="Abrir menu do usuario"
+              aria-label="Abrir menu do usuário"
             >
               <span className="flex h-full w-full items-center justify-center bg-foreground/10 text-xs font-semibold text-foreground">
                 {userInitials || "US"}

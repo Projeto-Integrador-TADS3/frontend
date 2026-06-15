@@ -39,7 +39,7 @@ const Fabricantes = () => {
       .then(setManufacturers)
       .catch((error) => {
         setErrorMessage(
-          error instanceof Error ? error.message : "Nao foi possivel carregar fabricantes.",
+          error instanceof Error ? error.message : "Não foi possível carregar fabricantes.",
         );
       })
       .finally(() => setIsLoading(false));
@@ -123,7 +123,7 @@ const Fabricantes = () => {
       closeForm();
     } catch (error) {
       setErrorMessage(
-        error instanceof Error ? error.message : "Nao foi possivel salvar o fabricante.",
+        error instanceof Error ? error.message : "Não foi possível salvar o fabricante.",
       );
     } finally {
       setIsSubmitting(false);
@@ -143,10 +143,10 @@ const Fabricantes = () => {
     try {
       await deleteManufacturer(manufacturer.id);
       setManufacturers((current) => current.filter((item) => item.id !== manufacturer.id));
-      setMessage("Fabricante excluido com sucesso.");
+      setMessage("Fabricante excluído com sucesso.");
     } catch (error) {
       setErrorMessage(
-        error instanceof Error ? error.message : "Nao foi possivel excluir o fabricante.",
+        error instanceof Error ? error.message : "Não foi possível excluir o fabricante.",
       );
     }
   };
@@ -236,7 +236,7 @@ const Fabricantes = () => {
             <thead>
               <tr className="border-b border-border text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 <th className="px-6 py-4">Nome</th>
-                <th className="px-6 py-4">Acoes</th>
+                <th className="px-6 py-4">Ações</th>
               </tr>
             </thead>
             <tbody>

@@ -39,7 +39,7 @@ const AdminLayout = ({ children, title }: AdminLayoutProps) => {
   const [searchQuery, setSearchQuery] = useState("");
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const { session, signOut } = useAuth();
-  const userName = session?.user.name ?? "Usuario";
+  const userName = session?.user.name ?? "Usuário";
   const userInitials = userName
     .split(" ")
     .filter(Boolean)
@@ -122,7 +122,7 @@ const AdminLayout = ({ children, title }: AdminLayoutProps) => {
                 <Search className="h-3.5 w-3.5 text-muted-foreground" />
                 <input
                   type="text"
-                  placeholder="Buscar paginas..."
+                  placeholder="Buscar páginas..."
                   className="w-40 bg-transparent text-xs outline-none placeholder:text-muted-foreground"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
@@ -149,7 +149,7 @@ const AdminLayout = ({ children, title }: AdminLayoutProps) => {
                     ))
                   ) : (
                     <div className="p-3 text-center text-xs text-muted-foreground">
-                      Nenhuma pagina encontrada.
+                      Nenhuma página encontrada.
                     </div>
                   )}
                 </div>
@@ -164,9 +164,9 @@ const AdminLayout = ({ children, title }: AdminLayoutProps) => {
               </DialogTrigger>
               <DialogContent className="sm:max-w-[425px]">
                 <DialogHeader>
-                  <DialogTitle>Instrucoes do Sistema</DialogTitle>
+                  <DialogTitle>Instruções do Sistema</DialogTitle>
                   <DialogDescription>
-                    Informacoes importantes sobre o uso da plataforma EASY.
+                    Informações importantes sobre o uso da plataforma EASY.
                   </DialogDescription>
                 </DialogHeader>
                 <div className="py-4 text-sm text-muted-foreground">
@@ -177,7 +177,7 @@ const AdminLayout = ({ children, title }: AdminLayoutProps) => {
                   </p>
                   <p>
                     Para mais detalhes técnicos, contate o administrador do sistema. 
-                    Nenhuma rota do backend ou infraestrutura foi alterada nesta versao.
+                    Nenhuma rota do backend ou infraestrutura foi alterada nesta versão.
                   </p>
                 </div>
               </DialogContent>
@@ -187,7 +187,7 @@ const AdminLayout = ({ children, title }: AdminLayoutProps) => {
                 <button
                   type="button"
                   className="h-8 w-8 overflow-hidden rounded-full bg-muted outline-none ring-offset-background transition-shadow focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                  aria-label="Abrir menu do usuario"
+                  aria-label="Abrir menu do usuário"
                 >
                   <span className="flex h-full w-full items-center justify-center bg-foreground/10 text-xs font-semibold">
                     {userInitials || "US"}

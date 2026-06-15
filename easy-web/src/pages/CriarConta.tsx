@@ -50,7 +50,7 @@ const CreateAccount = () => {
         confirmPassword,
       });
 
-      setMessage("Usuario cadastrado com sucesso.");
+      setMessage("Usuário cadastrado com sucesso.");
       setName("");
       setEmail("");
       setCpf("");
@@ -59,7 +59,7 @@ const CreateAccount = () => {
       setConfirmPassword("");
     } catch (error) {
       setErrorMessage(
-        error instanceof Error ? error.message : "Nao foi possivel cadastrar o usuario.",
+        error instanceof Error ? error.message : "Não foi possível cadastrar o usuário.",
       );
     } finally {
       setIsSubmitting(false);
@@ -67,7 +67,7 @@ const CreateAccount = () => {
   };
 
   return (
-    <AdminLayout title="Cadastro de Usuario">
+    <AdminLayout title="Cadastro de Usuário">
       <div className="mx-auto max-w-2xl">
         <button
           type="button"
@@ -75,7 +75,7 @@ const CreateAccount = () => {
           className="mb-5 inline-flex items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
-          Voltar para usuarios
+          Voltar para usuários
         </button>
 
         <div className="rounded-lg border border-border bg-card p-6 shadow-sm">
@@ -84,7 +84,7 @@ const CreateAccount = () => {
               <UserPlus className="h-5 w-5" />
             </div>
             <h1 className="font-heading text-2xl font-bold tracking-tight">
-              Cadastrar usuario
+              Cadastrar usuário
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
               Crie uma conta interna para acesso ao sistema EASY.
@@ -102,7 +102,7 @@ const CreateAccount = () => {
                   type="text"
                   value={name}
                   onChange={(event) => setName(event.target.value)}
-                  placeholder="Nome do usuario"
+                  placeholder="Nome do usuário"
                   className="w-full rounded-lg border border-[#E2E8F0] bg-transparent py-3 pl-9 pr-4 text-sm outline-none transition-colors focus:border-foreground"
                 />
               </div>
@@ -118,7 +118,7 @@ const CreateAccount = () => {
                   type="email"
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
-                  placeholder="usuario@easy.com"
+                  placeholder="usuário@easy.com"
                   className="w-full rounded-lg border border-[#E2E8F0] bg-transparent py-3 pl-9 pr-4 text-sm outline-none transition-colors focus:border-foreground"
                 />
               </div>
@@ -134,7 +134,7 @@ const CreateAccount = () => {
                   type="text"
                   value={cpf}
                   onChange={(event) => setCpf(event.target.value)}
-                  placeholder="Somente numeros"
+                  placeholder="Somente números"
                   className="w-full rounded-lg border border-[#E2E8F0] bg-transparent py-3 pl-9 pr-4 text-sm outline-none transition-colors focus:border-foreground"
                 />
               </div>
@@ -171,7 +171,7 @@ const CreateAccount = () => {
                     type="password"
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
-                    placeholder="Minimo 8 caracteres"
+                    placeholder="Mínimo 8 caracteres"
                     className="w-full rounded-lg border border-[#E2E8F0] bg-transparent py-3 pl-9 pr-4 text-sm outline-none transition-colors focus:border-foreground"
                   />
                 </div>
@@ -197,7 +197,7 @@ const CreateAccount = () => {
                 </div>
                 {confirmPassword && !passwordsMatch && (
                   <p className="mt-1.5 text-xs text-red-500">
-                    As senhas nao coincidem
+                    As senhas não coincidem
                   </p>
                 )}
               </div>
@@ -229,7 +229,7 @@ const CreateAccount = () => {
                 className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#1B2B3C] px-5 py-2.5 text-sm font-semibold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <UserPlus className="h-4 w-4" />
-                {isSubmitting ? "Cadastrando..." : "Cadastrar usuario"}
+                {isSubmitting ? "Cadastrando..." : "Cadastrar usuário"}
               </button>
             </div>
           </form>

@@ -222,9 +222,9 @@ export const formatCurrency = (value: number) =>
 const readErrorMessage = async (response: Response) => {
   try {
     const body = await response.json();
-    return body?.message ?? body?.title ?? "Nao foi possivel concluir a operacao.";
+    return body?.message ?? body?.title ?? "Não foi possível concluir a operação.";
   } catch {
-    return "Nao foi possivel concluir a operacao.";
+    return "Não foi possível concluir a operação.";
   }
 };
 

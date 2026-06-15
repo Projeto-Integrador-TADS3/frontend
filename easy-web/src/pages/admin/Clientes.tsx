@@ -43,7 +43,7 @@ const Clientes = () => {
       .then(setClients)
       .catch((error) => {
         setErrorMessage(
-          error instanceof Error ? error.message : "Nao foi possivel carregar clientes.",
+          error instanceof Error ? error.message : "Não foi possível carregar clientes.",
         );
       })
       .finally(() => setIsLoading(false));
@@ -139,7 +139,7 @@ const Clientes = () => {
       closeForm();
     } catch (error) {
       setErrorMessage(
-        error instanceof Error ? error.message : "Nao foi possivel salvar o cliente.",
+        error instanceof Error ? error.message : "Não foi possível salvar o cliente.",
       );
     } finally {
       setIsSubmitting(false);
@@ -159,10 +159,10 @@ const Clientes = () => {
     try {
       await deleteClient(client.id);
       setClients((current) => current.filter((item) => item.id !== client.id));
-      setMessage("Cliente excluido com sucesso.");
+      setMessage("Cliente excluído com sucesso.");
     } catch (error) {
       setErrorMessage(
-        error instanceof Error ? error.message : "Nao foi possivel excluir o cliente.",
+        error instanceof Error ? error.message : "Não foi possível excluir o cliente.",
       );
     }
   };
@@ -197,7 +197,7 @@ const Clientes = () => {
               <input
                 value={form.name}
                 onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))}
-                placeholder="Razao social"
+                placeholder="Razão social"
                 className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
               />
               <input
@@ -224,7 +224,7 @@ const Clientes = () => {
                 onChange={(event) =>
                   setForm((current) => ({ ...current, address: event.target.value }))
                 }
-                placeholder="Endereco"
+                placeholder="Endereço"
                 className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground md:col-span-2"
               />
             </div>
@@ -282,8 +282,8 @@ const Clientes = () => {
                 <th className="px-6 py-4">CNPJ</th>
                 <th className="px-6 py-4">Email</th>
                 <th className="px-6 py-4">Telefone</th>
-                <th className="px-6 py-4">Endereco</th>
-                <th className="px-6 py-4">Acoes</th>
+                <th className="px-6 py-4">Endereço</th>
+                <th className="px-6 py-4">Ações</th>
               </tr>
             </thead>
             <tbody>

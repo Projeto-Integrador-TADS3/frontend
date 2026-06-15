@@ -132,7 +132,7 @@ const Dashboard = () => {
       .catch((error) => {
         if (isMounted) {
           setErrorMessage(
-            error instanceof Error ? error.message : "Nao foi possivel carregar o painel.",
+            error instanceof Error ? error.message : "Não foi possível carregar o painel.",
           );
         }
       })
@@ -211,14 +211,14 @@ const Dashboard = () => {
     {
       label: "Valor em propostas",
       value: formatCurrency(dashboardSummary?.totalRevenue ?? totalRevenue),
-      hint: "Total emitido no catalogo comercial",
+      hint: "Total emitido no catálogo comercial",
       icon: TrendingUp,
       color: "bg-blue-50 text-blue-600",
     },
     {
       label: "Receita aprovada",
       value: formatCurrency(dashboardSummary?.approvedRevenue ?? approvedRevenue),
-      hint: `${conversionRate}% de conversao sobre propostas`,
+      hint: `${conversionRate}% de conversão sobre propostas`,
       icon: Banknote,
       color: "bg-emerald-50 text-emerald-600",
     },
@@ -232,7 +232,7 @@ const Dashboard = () => {
     {
       label: "Clientes",
       value: String(dashboardSummary?.totalClients ?? clients.length),
-      hint: `Ticket medio ${formatCurrency(dashboardSummary?.averageTicket ?? averageTicket)}`,
+      hint: `Ticket médio ${formatCurrency(dashboardSummary?.averageTicket ?? averageTicket)}`,
       icon: Users,
       color: "bg-violet-50 text-violet-600",
     },
@@ -241,14 +241,14 @@ const Dashboard = () => {
       value: `${dashboardSummary?.activeEquipments ?? activeEquipments}/${
         dashboardSummary?.totalEquipments ?? equipments.length
       }`,
-      hint: `${dashboardSummary?.totalServices ?? services.length} servicos cadastrados`,
+      hint: `${dashboardSummary?.totalServices ?? services.length} serviços cadastrados`,
       icon: Monitor,
       color: "bg-cyan-50 text-cyan-600",
     },
     {
-      label: "Servicos externos",
+      label: "Serviços externos",
       value: String(dashboardSummary?.externalServices ?? externalServices),
-      hint: `${dashboardSummary?.internalServices ?? internalServices} internos disponiveis`,
+      hint: `${dashboardSummary?.internalServices ?? internalServices} internos disponíveis`,
       icon: PackageCheck,
       color: "bg-slate-100 text-slate-700",
     },
@@ -264,7 +264,7 @@ const Dashboard = () => {
     <AdminLayout title="Painel Principal">
       <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="font-heading text-2xl font-bold tracking-tight">Visao Geral</h1>
+          <h1 className="font-heading text-2xl font-bold tracking-tight">Visão Geral</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Dados operacionais carregados diretamente da API.
           </p>
@@ -350,7 +350,7 @@ const Dashboard = () => {
           <div className="h-52">
             {monthlyRevenueData.length === 0 ? (
               <div className="flex h-full items-center justify-center rounded-lg bg-accent/30 text-sm text-muted-foreground">
-                Sem historico suficiente
+                Sem histórico suficiente
               </div>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
@@ -380,7 +380,7 @@ const Dashboard = () => {
                 <Activity className="h-4 w-4" />
               </div>
               <div>
-                <p className="font-medium">{healthStatus || "Indisponivel"}</p>
+                <p className="font-medium">{healthStatus || "Indisponível"}</p>
                 <p className="text-xs text-muted-foreground">Health check</p>
               </div>
             </div>
@@ -394,11 +394,11 @@ const Dashboard = () => {
                 <p className="font-semibold">{systemStatus?.databaseStatus ?? "-"}</p>
               </div>
               <div>
-                <p className="text-muted-foreground">Versao</p>
+                <p className="text-muted-foreground">Versão</p>
                 <p className="font-semibold">{systemStatus?.version ?? "-"}</p>
               </div>
               <div>
-                <p className="text-muted-foreground">Servicos</p>
+                <p className="text-muted-foreground">Serviços</p>
                 <p className="font-semibold">{services.length}</p>
               </div>
             </div>
@@ -437,7 +437,7 @@ const Dashboard = () => {
         </div>
 
         <div className="rounded-xl border border-border bg-card p-6">
-          <h3 className="font-heading text-base font-semibold">Carteira de Servicos</h3>
+          <h3 className="font-heading text-base font-semibold">Carteira de Serviços</h3>
           <div className="mt-5 grid gap-3 sm:grid-cols-3">
             {[
               {
@@ -448,7 +448,7 @@ const Dashboard = () => {
               {
                 label: "Internos",
                 value: dashboardSummary?.internalServices ?? internalServices,
-                detail: "Execucao interna",
+                detail: "Execução interna",
               },
               {
                 label: "Externos",
@@ -465,7 +465,7 @@ const Dashboard = () => {
           </div>
           <div className="mt-5 rounded-lg bg-accent/40 p-4">
             <div className="mb-2 flex items-center justify-between text-sm">
-              <span className="font-medium">Cobertura ativa do catalogo</span>
+              <span className="font-medium">Cobertura ativa do catálogo</span>
               <span className="text-muted-foreground">
                 {dashboardSummary?.totalEquipments || equipments.length
                   ? Math.round(
@@ -513,7 +513,7 @@ const Dashboard = () => {
                 <th className="pb-3 pr-4">Cliente</th>
                 <th className="pb-3 pr-4">Valor</th>
                 <th className="pb-3 pr-4">Status</th>
-                <th className="pb-3 pr-4">Responsavel</th>
+                <th className="pb-3 pr-4">Responsável</th>
                 <th className="pb-3">Itens</th>
               </tr>
             </thead>

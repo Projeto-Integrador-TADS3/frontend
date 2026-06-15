@@ -55,7 +55,7 @@ const CadastrarEquipamento = () => {
       } catch (error) {
         if (isMounted) {
           setErrorMessage(
-            error instanceof Error ? error.message : "Nao foi possivel carregar os dados.",
+            error instanceof Error ? error.message : "Não foi possível carregar os dados.",
           );
         }
       } finally {
@@ -91,7 +91,7 @@ const CadastrarEquipamento = () => {
     setErrorMessage("");
 
     if (!canSubmit) {
-      setErrorMessage("Preencha os dados obrigatorios do equipamento.");
+      setErrorMessage("Preencha os dados obrigatórios do equipamento.");
       return;
     }
 
@@ -121,7 +121,7 @@ const CadastrarEquipamento = () => {
       }
     } catch (error) {
       setErrorMessage(
-        error instanceof Error ? error.message : "Nao foi possivel salvar o equipamento.",
+        error instanceof Error ? error.message : "Não foi possível salvar o equipamento.",
       );
     } finally {
       setIsSubmitting(false);
@@ -169,7 +169,7 @@ const CadastrarEquipamento = () => {
           onSubmit={handleSubmit}
           className="mx-auto max-w-3xl rounded-xl border border-border bg-card p-6 lg:p-8"
         >
-          <h2 className="mb-1 font-heading text-base font-semibold">Informacoes Gerais</h2>
+          <h2 className="mb-1 font-heading text-base font-semibold">Informações Gerais</h2>
           <p className="mb-6 text-xs text-muted-foreground">
             O campo Requirement possui limite de 40 caracteres no backend.
           </p>
@@ -221,26 +221,26 @@ const CadastrarEquipamento = () => {
                 maxLength={40}
                 value={requirement}
                 onChange={(event) => setRequirement(event.target.value)}
-                placeholder="Requisitos tecnicos"
+                placeholder="Requisitos técnicos"
                 className="w-full resize-none rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none transition-colors focus:border-foreground"
               />
             </div>
 
             <div>
-              <label className="mb-1.5 block text-sm font-medium">Descricao / Escopo</label>
+              <label className="mb-1.5 block text-sm font-medium">Descrição / Escopo</label>
               <RichTextEditor
                 value={scope}
                 onChange={setScope}
-                placeholder="Descreva o escopo com titulos, negrito, listas e observacoes tecnicas."
+                placeholder="Descreva o escopo com títulos, negrito, listas e observações técnicas."
               />
             </div>
 
             <div>
-              <label className="mb-1.5 block text-sm font-medium">Analise de Risco</label>
+              <label className="mb-1.5 block text-sm font-medium">Análise de Risco</label>
               <RichTextEditor
                 value={riskAnalysis}
                 onChange={setRiskAnalysis}
-                placeholder="Descreva a analise de risco do equipamento."
+                placeholder="Descreva a análise de risco do equipamento."
               />
             </div>
 
@@ -280,8 +280,8 @@ const CadastrarEquipamento = () => {
         <div>
           <p className="text-sm font-semibold text-blue-800">Contrato do backend</p>
           <p className="text-xs text-blue-700">
-            Exclusoes de fabricantes, equipamentos e servicos podem ser bloqueadas quando ja
-            existem vinculos cadastrados no backend.
+            Exclusões de fabricantes, equipamentos e serviços podem ser bloqueadas quando já
+            existem vínculos cadastrados no backend.
           </p>
         </div>
       </div>

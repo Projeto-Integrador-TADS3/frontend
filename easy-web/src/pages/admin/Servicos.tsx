@@ -58,7 +58,7 @@ const Servicos = () => {
       })
       .catch((error) => {
         setErrorMessage(
-          error instanceof Error ? error.message : "Nao foi possivel carregar servicos.",
+          error instanceof Error ? error.message : "Não foi possível carregar serviços.",
         );
       })
       .finally(() => setIsLoading(false));
@@ -130,7 +130,7 @@ const Servicos = () => {
     setErrorMessage("");
 
     if (!canSubmit) {
-      setErrorMessage("Preencha todos os campos do servico.");
+      setErrorMessage("Preencha todos os campos do serviço.");
       return;
     }
 
@@ -148,7 +148,7 @@ const Servicos = () => {
         setServices((current) =>
           current.map((service) => (service.id === updated.id ? updated : service)),
         );
-        setMessage("Servico atualizado com sucesso.");
+        setMessage("Serviço atualizado com sucesso.");
       } else {
         const payload: CreateServicePayload = {
           equipmentId: form.equipmentId,
@@ -159,13 +159,13 @@ const Servicos = () => {
         };
         const created = await createService(payload);
         setServices((current) => [created, ...current]);
-        setMessage("Servico cadastrado com sucesso.");
+        setMessage("Serviço cadastrado com sucesso.");
       }
 
       closeForm();
     } catch (error) {
       setErrorMessage(
-        error instanceof Error ? error.message : "Nao foi possivel salvar o servico.",
+        error instanceof Error ? error.message : "Não foi possível salvar o serviço.",
       );
     } finally {
       setIsSubmitting(false);
@@ -173,7 +173,7 @@ const Servicos = () => {
   };
 
   const handleDelete = async (service: ServiceDto) => {
-    const confirmed = window.confirm(`Excluir o servico "${service.description}"?`);
+    const confirmed = window.confirm(`Excluir o serviço "${service.description}"?`);
 
     if (!confirmed) {
       return;
@@ -185,21 +185,21 @@ const Servicos = () => {
     try {
       await deleteService(service.id);
       setServices((current) => current.filter((item) => item.id !== service.id));
-      setMessage("Servico excluido com sucesso.");
+      setMessage("Serviço excluído com sucesso.");
     } catch (error) {
       setErrorMessage(
-        error instanceof Error ? error.message : "Nao foi possivel excluir o servico.",
+        error instanceof Error ? error.message : "Não foi possível excluir o serviço.",
       );
     }
   };
 
   return (
-    <AdminLayout title="Servicos">
+    <AdminLayout title="Serviços">
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="font-heading text-2xl font-bold tracking-tight">Servicos</h1>
+          <h1 className="font-heading text-2xl font-bold tracking-tight">Serviços</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Consulte e mantenha os servicos cadastrados no sistema.
+            Consulte e mantenha os serviços cadastrados no sistema.
           </p>
         </div>
         <button
@@ -208,7 +208,7 @@ const Servicos = () => {
           className="inline-flex items-center gap-2 rounded-lg bg-foreground px-5 py-2.5 text-sm font-semibold text-background transition-opacity hover:opacity-90"
         >
           <Plus className="h-4 w-4" />
-          Adicionar Servico
+          Adicionar Serviço
         </button>
       </div>
 
@@ -216,7 +216,7 @@ const Servicos = () => {
         <DialogContent className="sm:max-w-[600px]">
           <form onSubmit={handleSubmit}>
             <DialogHeader className="mb-4">
-              <DialogTitle>{editingServiceId ? "Editar servico" : "Novo servico"}</DialogTitle>
+              <DialogTitle>{editingServiceId ? "Editar serviço" : "Novo serviço"}</DialogTitle>
             </DialogHeader>
 
             <div className="grid gap-4 md:grid-cols-2">
@@ -240,19 +240,19 @@ const Servicos = () => {
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="text-xs font-medium text-muted-foreground">Descricao</label>
+                <label className="text-xs font-medium text-muted-foreground">Descrição</label>
                 <input
                   value={form.description}
                   onChange={(event) =>
                     setForm((current) => ({ ...current, description: event.target.value }))
                   }
-                  placeholder="Descricao do servico"
+                  placeholder="Descrição do serviço"
                   className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
                 />
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="text-xs font-medium text-muted-foreground">Preco (R$)</label>
+                <label className="text-xs font-medium text-muted-foreground">Preço (R$)</label>
                 <input
                   type="number"
                   step="0.01"
@@ -323,7 +323,7 @@ const Servicos = () => {
             type="text"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Buscar servico..."
+            placeholder="Buscar serviço..."
             className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
           />
         </div>
@@ -369,19 +369,19 @@ const Servicos = () => {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                <th className="px-6 py-4">Descricao</th>
+                <th className="px-6 py-4">Descrição</th>
                 <th className="px-6 py-4">Equipamento</th>
-                <th className="px-6 py-4">Preco</th>
+                <th className="px-6 py-4">Preço</th>
                 <th className="px-6 py-4">Prazo</th>
                 <th className="px-6 py-4">Tipo</th>
-                <th className="px-6 py-4">Acoes</th>
+                <th className="px-6 py-4">Ações</th>
               </tr>
             </thead>
             <tbody>
               {isLoading && (
                 <tr>
                   <td className="px-6 py-8 text-center text-muted-foreground" colSpan={6}>
-                    Carregando servicos...
+                    Carregando serviços...
                   </td>
                 </tr>
               )}
@@ -389,7 +389,7 @@ const Servicos = () => {
               {!isLoading && filteredServices.length === 0 && (
                 <tr>
                   <td className="px-6 py-8 text-center text-muted-foreground" colSpan={6}>
-                    Nenhum servico encontrado.
+                    Nenhum serviço encontrado.
                   </td>
                 </tr>
               )}
@@ -427,7 +427,7 @@ const Servicos = () => {
                           type="button"
                           onClick={() => openEditForm(service)}
                           className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                          aria-label="Editar servico"
+                          aria-label="Editar serviço"
                         >
                           <Pencil className="h-4 w-4" />
                         </button>
@@ -435,7 +435,7 @@ const Servicos = () => {
                           type="button"
                           onClick={() => handleDelete(service)}
                           className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-                          aria-label="Excluir servico"
+                          aria-label="Excluir serviço"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -449,7 +449,7 @@ const Servicos = () => {
 
         <div className="flex items-center justify-between border-t border-border px-6 py-4">
           <p className="text-xs text-muted-foreground">
-            Mostrando {filteredServices.length} de {services.length} servicos
+            Mostrando {filteredServices.length} de {services.length} serviços
           </p>
           <div className="flex items-center gap-1">
             <button className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent">

@@ -39,7 +39,7 @@ const Equipamentos = () => {
           setErrorMessage(
             error instanceof Error
               ? error.message
-              : "Nao foi possivel carregar equipamentos.",
+              : "Não foi possível carregar equipamentos.",
           );
         }
       })
@@ -92,7 +92,7 @@ const Equipamentos = () => {
       setMessage(`Equipamento ${updated.isActive ? "ativado" : "desativado"} com sucesso.`);
     } catch (error) {
       setErrorMessage(
-        error instanceof Error ? error.message : "Nao foi possivel atualizar o equipamento.",
+        error instanceof Error ? error.message : "Não foi possível atualizar o equipamento.",
       );
     } finally {
       setUpdatingId("");
@@ -113,10 +113,10 @@ const Equipamentos = () => {
     try {
       await deleteEquipment(equipment.id);
       setEquipments((current) => current.filter((item) => item.id !== equipment.id));
-      setMessage("Equipamento excluido com sucesso.");
+      setMessage("Equipamento excluído com sucesso.");
     } catch (error) {
       setErrorMessage(
-        error instanceof Error ? error.message : "Nao foi possivel excluir o equipamento.",
+        error instanceof Error ? error.message : "Não foi possível excluir o equipamento.",
       );
     } finally {
       setDeletingId("");
@@ -175,7 +175,7 @@ const Equipamentos = () => {
                 <th className="px-6 py-4">Requirement</th>
                 <th className="px-6 py-4">Scope</th>
                 <th className="px-6 py-4">Status</th>
-                <th className="px-6 py-4">Acoes</th>
+                <th className="px-6 py-4">Ações</th>
               </tr>
             </thead>
             <tbody>

@@ -8,14 +8,14 @@ interface RichTextEditorProps {
 }
 
 const tools = [
-  { label: "Paragrafo", icon: Pilcrow, command: "formatBlock", value: "p" },
-  { label: "Titulo 1", icon: Heading1, command: "formatBlock", value: "h1" },
-  { label: "Titulo 2", icon: Heading2, command: "formatBlock", value: "h2" },
+  { label: "Parágrafo", icon: Pilcrow, command: "formatBlock", value: "p" },
+  { label: "Título 1", icon: Heading1, command: "formatBlock", value: "h1" },
+  { label: "Título 2", icon: Heading2, command: "formatBlock", value: "h2" },
   { label: "Negrito", icon: Bold, command: "bold" },
-  { label: "Italico", icon: Italic, command: "italic" },
+  { label: "Itálico", icon: Italic, command: "italic" },
   { label: "Lista", icon: List, command: "insertUnorderedList" },
   { label: "Lista numerada", icon: ListOrdered, command: "insertOrderedList" },
-  { label: "Citacao", icon: Quote, command: "formatBlock", value: "blockquote" },
+  { label: "Citação", icon: Quote, command: "formatBlock", value: "blockquote" },
 ];
 
 const RichTextEditor = ({ value, onChange, placeholder }: RichTextEditorProps) => {

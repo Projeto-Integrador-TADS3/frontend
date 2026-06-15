@@ -104,7 +104,7 @@ const PropostaAdmin = () => {
         .catch((error) => {
           if (isMounted) {
             setErrorMessage(
-              error instanceof Error ? error.message : "Nao foi possivel carregar a proposta.",
+              error instanceof Error ? error.message : "Não foi possível carregar a proposta.",
             );
           }
         })
@@ -139,7 +139,7 @@ const PropostaAdmin = () => {
         .catch((error) => {
           if (isMounted) {
             setErrorMessage(
-              error instanceof Error ? error.message : "Nao foi possivel carregar propostas.",
+              error instanceof Error ? error.message : "Não foi possível carregar propostas.",
             );
           }
         })
@@ -215,7 +215,7 @@ const PropostaAdmin = () => {
       setProposal(updated);
     } catch (error) {
       setErrorMessage(
-        error instanceof Error ? error.message : "Nao foi possivel atualizar a proposta.",
+        error instanceof Error ? error.message : "Não foi possível atualizar a proposta.",
       );
     } finally {
       setIsUpdatingStatus(false);
@@ -241,7 +241,7 @@ const PropostaAdmin = () => {
       }
     } catch (error) {
       setErrorMessage(
-        error instanceof Error ? error.message : "Nao foi possivel excluir a proposta.",
+        error instanceof Error ? error.message : "Não foi possível excluir a proposta.",
       );
     } finally {
       setDeletingProposalId("");
@@ -282,7 +282,7 @@ const PropostaAdmin = () => {
                   Proposta #{shortId(proposal.id)}
                 </h1>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Emitida em {formatDate(proposal.createdAt)} - Responsavel:{" "}
+                  Emitida em {formatDate(proposal.createdAt)} - Responsável:{" "}
                   {user?.name ?? proposal.userId}
                 </p>
               </div>
@@ -337,13 +337,13 @@ const PropostaAdmin = () => {
               <div className="w-full space-y-5 lg:w-72">
                 <div className="rounded-xl border border-border bg-card p-6">
                   <h2 className="mb-5 font-heading text-base font-semibold">
-                    Informacoes do Cliente
+                    Informações do Cliente
                   </h2>
                   <div className="space-y-4">
                     <div className="flex items-start gap-3">
                       <Building className="mt-0.5 h-4 w-4 text-muted-foreground" />
                       <div>
-                        <p className="text-xs text-muted-foreground">Razao Social</p>
+                        <p className="text-xs text-muted-foreground">Razão Social</p>
                         <p className="text-sm font-semibold">{client?.name ?? proposal.clientId}</p>
                       </div>
                     </div>
@@ -364,7 +364,7 @@ const PropostaAdmin = () => {
                     <div className="flex items-start gap-3">
                       <Calendar className="mt-0.5 h-4 w-4 text-muted-foreground" />
                       <div>
-                        <p className="text-xs text-muted-foreground">Emissao</p>
+                        <p className="text-xs text-muted-foreground">Emissão</p>
                         <p className="text-sm font-semibold">{formatDate(proposal.createdAt)}</p>
                       </div>
                     </div>
@@ -382,13 +382,13 @@ const PropostaAdmin = () => {
               <div className="flex-1">
                 <div className="rounded-xl border border-border bg-card p-6">
                   <h2 className="mb-5 font-heading text-base font-semibold">
-                    Servicos Contratados
+                    Serviços Contratados
                   </h2>
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead>
                         <tr className="border-b border-border text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                          <th className="pb-3 pr-4">Servico</th>
+                          <th className="pb-3 pr-4">Serviço</th>
                           <th className="pb-3 pr-4">Equipamento</th>
                           <th className="pb-3 pr-4">Tipo</th>
                           <th className="pb-3 text-right">Valor</th>
@@ -486,10 +486,10 @@ const PropostaAdmin = () => {
                 <th className="px-6 py-4">Cliente</th>
                 <th className="px-6 py-4">Valor</th>
                 <th className="px-6 py-4">Status</th>
-                <th className="px-6 py-4">Emissao</th>
-                <th className="px-6 py-4">Responsavel</th>
+                <th className="px-6 py-4">Emissão</th>
+                <th className="px-6 py-4">Responsável</th>
                 <th className="px-6 py-4">Itens</th>
-                <th className="px-6 py-4">Acoes</th>
+                <th className="px-6 py-4">Ações</th>
               </tr>
             </thead>
             <tbody>

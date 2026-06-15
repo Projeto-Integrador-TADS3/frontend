@@ -74,7 +74,7 @@ const Usuarios = () => {
       .catch((error) => {
         if (isMounted) {
           setErrorMessage(
-            error instanceof Error ? error.message : "Nao foi possivel carregar usuarios.",
+            error instanceof Error ? error.message : "Não foi possível carregar usuários.",
           );
         }
       })
@@ -127,7 +127,7 @@ const Usuarios = () => {
     const cpf = editForm.cpf.replace(/\D/g, "");
 
     if (!editForm.name.trim() || !editForm.email.trim() || cpf.length !== 11 || !editForm.role) {
-      setErrorMessage("Preencha nome, email, CPF com 11 digitos e perfil.");
+      setErrorMessage("Preencha nome, email, CPF com 11 dígitos e perfil.");
       return;
     }
 
@@ -144,13 +144,13 @@ const Usuarios = () => {
       setUsers((current) => current.map((user) => (user.id === id ? updated : user)));
       setMessage(
         session?.user.id === id
-          ? "Usuario atualizado. Entre novamente para renovar suas permissoes."
-          : "Usuario atualizado com sucesso.",
+          ? "Usuário atualizado. Entre novamente para renovar suas permissões."
+          : "Usuário atualizado com sucesso.",
       );
       cancelEdit();
     } catch (error) {
       setErrorMessage(
-        error instanceof Error ? error.message : "Nao foi possivel atualizar o usuario.",
+        error instanceof Error ? error.message : "Não foi possível atualizar o usuário.",
       );
     } finally {
       setIsSaving(false);
@@ -161,7 +161,7 @@ const Usuarios = () => {
     setMessage("");
     setErrorMessage("");
 
-    if (!window.confirm(`Excluir o usuario ${user.name}?`)) {
+    if (!window.confirm(`Excluir o usuário ${user.name}?`)) {
       return;
     }
 
@@ -170,10 +170,10 @@ const Usuarios = () => {
     try {
       await deleteUser(user.id);
       setUsers((current) => current.filter((item) => item.id !== user.id));
-      setMessage("Usuario excluido com sucesso.");
+      setMessage("Usuário excluído com sucesso.");
     } catch (error) {
       setErrorMessage(
-        error instanceof Error ? error.message : "Nao foi possivel excluir o usuario.",
+        error instanceof Error ? error.message : "Não foi possível excluir o usuário.",
       );
     } finally {
       setDeletingUserId("");
@@ -181,11 +181,11 @@ const Usuarios = () => {
   };
 
   return (
-    <AdminLayout title="Gestao de Usuarios">
+    <AdminLayout title="Gestão de Usuários">
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="font-heading text-2xl font-bold tracking-tight">
-            Usuarios do Sistema
+            Usuários do Sistema
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Consulte, edite e remova contas cadastradas no backend.
@@ -196,7 +196,7 @@ const Usuarios = () => {
           className="inline-flex items-center gap-2 rounded-lg bg-foreground px-5 py-2.5 text-sm font-semibold text-background transition-opacity hover:opacity-90"
         >
           <UserPlus className="h-4 w-4" />
-          Adicionar Usuario
+          Adicionar Usuário
         </button>
       </div>
 
@@ -206,7 +206,7 @@ const Usuarios = () => {
           type="text"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Filtrar usuarios carregados..."
+          placeholder="Filtrar usuários carregados..."
           className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
         />
       </div>
@@ -233,14 +233,14 @@ const Usuarios = () => {
                 <th className="px-6 py-4">CPF</th>
                 <th className="px-6 py-4">Perfil</th>
                 <th className="px-6 py-4">ID</th>
-                <th className="px-6 py-4 text-right">Acoes</th>
+                <th className="px-6 py-4 text-right">Ações</th>
               </tr>
             </thead>
             <tbody>
               {isLoading && (
                 <tr>
                   <td className="px-6 py-8 text-center text-muted-foreground" colSpan={6}>
-                    Carregando usuarios...
+                    Carregando usuários...
                   </td>
                 </tr>
               )}
@@ -248,7 +248,7 @@ const Usuarios = () => {
               {!isLoading && filteredUsers.length === 0 && (
                 <tr>
                   <td className="px-6 py-8 text-center text-muted-foreground" colSpan={6}>
-                    Nenhum usuario encontrado.
+                    Nenhum usuário encontrado.
                   </td>
                 </tr>
               )}
@@ -354,7 +354,7 @@ const Usuarios = () => {
                                 type="button"
                                 onClick={() => saveUser(user.id)}
                                 disabled={isSaving}
-                                title="Salvar usuario"
+                                title="Salvar usuário"
                                 className="flex h-9 w-9 items-center justify-center rounded-md border border-border text-emerald-700 transition-colors hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50"
                               >
                                 <Save className="h-4 w-4" />
@@ -362,7 +362,7 @@ const Usuarios = () => {
                               <button
                                 type="button"
                                 onClick={cancelEdit}
-                                title="Cancelar edicao"
+                                title="Cancelar edição"
                                 className="flex h-9 w-9 items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-accent"
                               >
                                 <X className="h-4 w-4" />
@@ -373,7 +373,7 @@ const Usuarios = () => {
                               <button
                                 type="button"
                                 onClick={() => startEdit(user)}
-                                title="Editar usuario"
+                                title="Editar usuário"
                                 className="flex h-9 w-9 items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-accent"
                               >
                                 <Edit2 className="h-4 w-4" />
@@ -384,8 +384,8 @@ const Usuarios = () => {
                                 disabled={deletingUserId === user.id || isCurrentUser}
                                 title={
                                   isCurrentUser
-                                    ? "Nao e possivel excluir o usuario autenticado"
-                                    : "Excluir usuario"
+                                    ? "Não é possível excluir o usuário autenticado"
+                                    : "Excluir usuário"
                                 }
                                 className="flex h-9 w-9 items-center justify-center rounded-md border border-border text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
                               >
@@ -404,7 +404,7 @@ const Usuarios = () => {
 
         <div className="flex items-center justify-between border-t border-border px-6 py-4">
           <p className="text-xs text-muted-foreground">
-            Mostrando {filteredUsers.length} de {users.length} usuarios
+            Mostrando {filteredUsers.length} de {users.length} usuários
           </p>
           <div className="flex items-center gap-1">
             <button className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent">

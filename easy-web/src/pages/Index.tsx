@@ -59,7 +59,7 @@ const Index = () => {
         <div className="mb-8 overflow-hidden rounded-lg">
           <img
             src={loginBanner}
-            alt="Interior elegante com luminaria moderna"
+            alt="Interior elegante com luminária moderna"
             className="h-44 w-full object-cover"
           />
         </div>
