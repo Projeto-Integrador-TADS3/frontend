@@ -7,6 +7,13 @@ export interface ManufacturerDto {
   name: string;
 }
 
+export interface EquipmentPhotoDto {
+  id: string;
+  url: string;
+  isPrimary: boolean;
+  order: number;
+}
+
 export interface EquipmentDto {
   id: string;
   name: string;
@@ -16,7 +23,12 @@ export interface EquipmentDto {
   scope: string;
   riskAnalysis: string;
   isActive: boolean;
+  photos?: EquipmentPhotoDto[];
 }
+
+type RawEquipmentDto = Omit<EquipmentDto, "photos"> & {
+  photos?: EquipmentPhotoDto[] | { $values?: EquipmentPhotoDto[] };
+};
 
 export interface CreateEquipmentPayload {
   name: string;
@@ -217,7 +229,7 @@ export const getProposalStatusClass = (status: number | string) => {
 };
 
 export const formatCurrency = (value: number) =>
-  value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  (value / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 const readErrorMessage = async (response: Response) => {
   try {
@@ -370,14 +382,19 @@ export const getEquipments = async (params: {
   manufacturerId?: string;
   includeInactive?: boolean;
 } = {}): Promise<EquipmentDto[]> => {
-  const payload = await request<EquipmentDto[] | { $values?: EquipmentDto[] }>(
+  const payload = await request<RawEquipmentDto[] | { $values?: RawEquipmentDto[] }>(
     `/api/equipment${buildQuery(params)}`,
   );
-  return unwrapCollection(payload);
+  return unwrapCollection(payload).map((item) => ({
+    ...item,
+    photos: unwrapCollection(item.photos ?? []),
+  }));
 };
 
-export const getEquipment = async (id: string): Promise<EquipmentDto> =>
-  request<EquipmentDto>(`/api/equipment/${id}`);
+export const getEquipment = async (id: string): Promise<EquipmentDto> => {
+  const raw = await request<RawEquipmentDto>(`/api/equipment/${id}`);
+  return { ...raw, photos: unwrapCollection(raw.photos ?? []) };
+};
 
 export const createEquipment = async (
   payload: CreateEquipmentPayload,
@@ -405,6 +422,37 @@ export const deleteEquipment = async (id: string): Promise<void> =>
   request<void>(`/api/equipment/${id}`, {
     method: "DELETE",
   });
+
+export const uploadEquipmentPhoto = async (
+  equipmentId: string,
+  file: File,
+  isPrimary: boolean,
+): Promise<EquipmentPhotoDto> => {
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("isPrimary", String(isPrimary));
+  const response = await authFetch(`/api/equipment/${equipmentId}/photos`, {
+    method: "POST",
+    body: formData,
+  });
+  if (!response.ok) throw new Error(await readErrorMessage(response));
+  return response.json();
+};
+
+export const deleteEquipmentPhoto = async (
+  equipmentId: string,
+  photoId: string,
+): Promise<void> =>
+  request<void>(`/api/equipment/${equipmentId}/photos/${photoId}`, { method: "DELETE" });
+
+export const promoteEquipmentPhoto = async (
+  equipmentId: string,
+  photoId: string,
+): Promise<EquipmentPhotoDto> =>
+  request<EquipmentPhotoDto>(
+    `/api/equipment/${equipmentId}/photos/${photoId}/promote`,
+    { method: "PATCH" },
+  );
 
 export const getServices = async (params: { equipmentId?: string } = {}) => {
   const payload = await request<ServiceDto[] | { $values?: ServiceDto[] }>(

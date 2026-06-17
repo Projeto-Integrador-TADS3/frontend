@@ -1,15 +1,19 @@
-import { useEffect, useState } from "react";
-import { ArrowLeft, Info, Save } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, ImagePlus, Info, Save, Star, Trash2 } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import AdminLayout from "@/components/AdminLayout";
 import RichTextEditor from "@/components/RichTextEditor";
 import {
   createEquipment,
+  deleteEquipmentPhoto,
   EquipmentDto,
+  EquipmentPhotoDto,
   getEquipment,
   getManufacturers,
   ManufacturerDto,
+  promoteEquipmentPhoto,
   updateEquipment,
+  uploadEquipmentPhoto,
 } from "@/lib/catalog";
 
 const CadastrarEquipamento = () => {
@@ -24,6 +28,12 @@ const CadastrarEquipamento = () => {
   const [riskAnalysis, setRiskAnalysis] = useState("");
   const [isActive, setIsActive] = useState(true);
   const [manufacturers, setManufacturers] = useState<ManufacturerDto[]>([]);
+  const [photos, setPhotos] = useState<EquipmentPhotoDto[]>([]);
+  const [pendingPhotos, setPendingPhotos] = useState<File[]>([]);
+  const [pendingPhotoUrls, setPendingPhotoUrls] = useState<string[]>([]);
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [isLoading, setIsLoading] = useState(Boolean(id));
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [message, setMessage] = useState("");
@@ -51,6 +61,7 @@ const CadastrarEquipamento = () => {
           setScope(equipment.scope);
           setRiskAnalysis(equipment.riskAnalysis ?? "");
           setIsActive(equipment.isActive);
+          setPhotos(equipment.photos ?? []);
         }
       } catch (error) {
         if (isMounted) {
@@ -75,14 +86,60 @@ const CadastrarEquipamento = () => {
   const canSubmit =
     name.trim() && manufacturerId && model.trim() && requirement.trim() && scope.trim() && riskAnalysis.trim();
 
-  const resetEquipmentForm = () => {
-    setName("");
-    setManufacturerId("");
-    setModel("");
-    setRequirement("");
-    setScope("");
-    setRiskAnalysis("");
-    setIsActive(true);
+  const handlePhotoUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (!isEditing) {
+      const previewUrl = URL.createObjectURL(file);
+      setPendingPhotos((cur) => [...cur, file]);
+      setPendingPhotoUrls((cur) => [...cur, previewUrl]);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
+
+    if (!id) return;
+    setPhotoError("");
+    setIsUploadingPhoto(true);
+    try {
+      const photo = await uploadEquipmentPhoto(id, file, photos.length === 0);
+      setPhotos((current) => [...current, photo]);
+    } catch (error) {
+      setPhotoError(error instanceof Error ? error.message : "Não foi possível enviar a foto.");
+    } finally {
+      setIsUploadingPhoto(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const handlePendingPhotoDelete = (index: number) => {
+    URL.revokeObjectURL(pendingPhotoUrls[index]);
+    setPendingPhotos((cur) => cur.filter((_, i) => i !== index));
+    setPendingPhotoUrls((cur) => cur.filter((_, i) => i !== index));
+  };
+
+  const handlePhotoDelete = async (photoId: string) => {
+    if (!id) return;
+    setPhotoError("");
+    try {
+      await deleteEquipmentPhoto(id, photoId);
+      setPhotos((current) => current.filter((p) => p.id !== photoId));
+    } catch (error) {
+      setPhotoError(error instanceof Error ? error.message : "Não foi possível excluir a foto.");
+    }
+  };
+
+  const handlePhotoPromote = async (photoId: string) => {
+    if (!id) return;
+    setPhotoError("");
+    try {
+      const promoted = await promoteEquipmentPhoto(id, photoId);
+      setPhotos((current) =>
+        current.map((p) => ({ ...p, isPrimary: p.id === promoted.id })),
+      );
+    } catch (error) {
+      setPhotoError(error instanceof Error ? error.message : "Não foi possível promover a foto.");
+    }
   };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -110,14 +167,14 @@ const CadastrarEquipamento = () => {
 
       if (isEditing && id) {
         await updateEquipment(id, payload);
+        setMessage("Equipamento salvo com sucesso.");
       } else {
-        await createEquipment(payload);
-      }
-
-      setMessage("Equipamento salvo com sucesso.");
-
-      if (!isEditing) {
-        resetEquipmentForm();
+        const created = await createEquipment(payload);
+        for (let i = 0; i < pendingPhotos.length; i++) {
+          await uploadEquipmentPhoto(created.id, pendingPhotos[i], i === 0);
+        }
+        pendingPhotoUrls.forEach((u) => URL.revokeObjectURL(u));
+        navigate(`/admin/equipamentos/${created.id}`);
       }
     } catch (error) {
       setErrorMessage(
@@ -273,6 +330,105 @@ const CadastrarEquipamento = () => {
             </button>
           </div>
         </form>
+      )}
+
+      {!isLoading && (
+        <div className="mx-auto mt-6 max-w-3xl rounded-xl border border-border bg-card p-6 lg:p-8">
+          <h2 className="mb-1 font-heading text-base font-semibold">Fotos do Equipamento</h2>
+          <p className="mb-5 text-xs text-muted-foreground">
+            Até 5 fotos por equipamento (JPEG, PNG ou WEBP, máximo 10 MB cada).
+          </p>
+
+          {photoError && (
+            <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
+              {photoError}
+            </p>
+          )}
+
+          {!isEditing && pendingPhotos.length === 0 && (
+            <p className="mb-3 text-xs text-muted-foreground">
+              As fotos serão enviadas ao salvar o equipamento.
+            </p>
+          )}
+
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
+            {isEditing
+              ? photos.map((photo) => (
+                  <div key={photo.id} className="group relative overflow-hidden rounded-lg border border-border">
+                    <img src={photo.url} alt="Foto do equipamento" className="h-28 w-full object-cover" />
+                    {photo.isPrimary && (
+                      <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-semibold text-white">
+                        <Star className="h-2.5 w-2.5" />
+                        Principal
+                      </span>
+                    )}
+                    <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-black/50 px-2 py-1.5 opacity-0 transition-opacity group-hover:opacity-100">
+                      {!photo.isPrimary && (
+                        <button
+                          type="button"
+                          onClick={() => handlePhotoPromote(photo.id)}
+                          className="text-[10px] font-medium text-white/90 hover:text-white"
+                        >
+                          Tornar principal
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handlePhotoDelete(photo.id)}
+                        className="ml-auto text-white/80 hover:text-red-400"
+                        aria-label="Excluir foto"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              : pendingPhotoUrls.map((url, i) => (
+                  <div key={i} className="group relative overflow-hidden rounded-lg border border-border">
+                    <img src={url} alt={`Preview ${i + 1}`} className="h-28 w-full object-cover" />
+                    {i === 0 && (
+                      <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-semibold text-white">
+                        <Star className="h-2.5 w-2.5" />
+                        Principal
+                      </span>
+                    )}
+                    <div className="absolute inset-x-0 bottom-0 flex items-center justify-end gap-1 bg-black/50 px-2 py-1.5 opacity-0 transition-opacity group-hover:opacity-100">
+                      <button
+                        type="button"
+                        onClick={() => handlePendingPhotoDelete(i)}
+                        className="text-white/80 hover:text-red-400"
+                        aria-label="Remover foto"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))
+            }
+
+            {(isEditing ? photos.length : pendingPhotos.length) < 5 && (
+              <button
+                type="button"
+                disabled={isUploadingPhoto}
+                onClick={() => fileInputRef.current?.click()}
+                className="flex h-28 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border text-muted-foreground transition-colors hover:border-foreground hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <ImagePlus className="h-5 w-5" />
+                <span className="text-xs font-medium">
+                  {isUploadingPhoto ? "Enviando..." : "Adicionar foto"}
+                </span>
+              </button>
+            )}
+          </div>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="hidden"
+            onChange={handlePhotoUpload}
+          />
+        </div>
       )}
 
       <div className="mx-auto mt-6 flex max-w-3xl items-start gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4">
