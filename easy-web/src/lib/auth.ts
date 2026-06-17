@@ -136,6 +136,7 @@ export const refreshSession = async (): Promise<AuthSession | null> => {
 
   if (!response.ok) {
     clearSession();
+    window.dispatchEvent(new CustomEvent("easy:session-expired"));
     return null;
   }
 

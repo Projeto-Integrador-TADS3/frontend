@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import {
   AuthSession,
   clearSession,
@@ -19,6 +19,12 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [session, setSession] = useState<AuthSession | null>(() => getStoredSession());
+
+  useEffect(() => {
+    const handler = () => setSession(null);
+    window.addEventListener("easy:session-expired", handler);
+    return () => window.removeEventListener("easy:session-expired", handler);
+  }, []);
 
   const value = useMemo<AuthContextValue>(
     () => ({
