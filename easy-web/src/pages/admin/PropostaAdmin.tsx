@@ -4,6 +4,12 @@ import AdminLayout from "@/components/AdminLayout";
 import { useAuth } from "@/contexts/AuthContext";
 import { ArrowLeft, Building, Calendar, CheckCircle, Info, Mail, Search, Trash2, User, XCircle } from "lucide-react";
 import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   approveProposal,
   ClientDto,
   deleteProposal,
@@ -67,6 +73,7 @@ const PropostaAdmin = () => {
   const [manufacturers, setManufacturers] = useState<ManufacturerDto[]>([]);
   const [usersById, setUsersById] = useState<Record<string, UserDto>>({});
   const [user, setUser] = useState<UserDto | null>(null);
+  const [dialogEquipment, setDialogEquipment] = useState<EquipmentDto | null>(null);
   const [search, setSearch] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
@@ -381,9 +388,12 @@ const PropostaAdmin = () => {
 
               <div className="flex-1">
                 <div className="rounded-xl border border-border bg-card p-6">
-                  <h2 className="mb-5 font-heading text-base font-semibold">
-                    Serviços Contratados
-                  </h2>
+                  <div className="mb-4 flex items-center justify-between">
+                    <h2 className="font-heading text-base font-semibold">Serviços Contratados</h2>
+                    <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                      Clique em <Info className="h-3.5 w-3.5 text-blue-500" /> para ver todos os detalhes do equipamento
+                    </p>
+                  </div>
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead>
@@ -404,6 +414,10 @@ const PropostaAdmin = () => {
                             ? manufacturerById.get(equipment.manufacturerId)
                             : undefined;
 
+                          const primaryPhoto =
+                            equipment?.photos?.find((p) => p.isPrimary) ??
+                            equipment?.photos?.[0];
+
                           return (
                             <tr key={item.serviceId} className="border-b border-border last:border-0">
                               <td className="py-4 pr-4">
@@ -414,10 +428,40 @@ const PropostaAdmin = () => {
                                   Prazo: {service?.deadlineDays ?? "-"} dias
                                 </p>
                               </td>
-                              <td className="py-4 pr-4 text-muted-foreground">
-                                {[equipment?.name, equipment?.model, manufacturer?.name]
-                                  .filter(Boolean)
-                                  .join(" - ") || "-"}
+                              <td className="py-4 pr-4">
+                                <div className="flex items-start gap-2">
+                                  {primaryPhoto && (
+                                    <img
+                                      src={primaryPhoto.url}
+                                      alt={equipment?.name}
+                                      className="h-10 w-10 shrink-0 rounded object-cover"
+                                    />
+                                  )}
+                                  <div>
+                                    <p className="flex items-center gap-1 text-muted-foreground">
+                                      <span>
+                                        {[equipment?.name, equipment?.model, manufacturer?.name]
+                                          .filter(Boolean)
+                                          .join(" - ") || "-"}
+                                      </span>
+                                      {equipment && (
+                                        <button
+                                          type="button"
+                                          onClick={() => setDialogEquipment(equipment)}
+                                          className="shrink-0 text-blue-500 hover:text-blue-600"
+                                          aria-label="Ver detalhes do equipamento"
+                                        >
+                                          <Info className="h-4 w-4" />
+                                        </button>
+                                      )}
+                                    </p>
+                                    {equipment?.requirement && (
+                                      <p className="mt-0.5 text-xs text-muted-foreground">
+                                        {equipment.requirement}
+                                      </p>
+                                    )}
+                                  </div>
+                                </div>
                               </td>
                               <td className="py-4 pr-4 text-muted-foreground">
                                 {service ? getServiceTypeLabel(service.type) : "-"}
@@ -436,7 +480,64 @@ const PropostaAdmin = () => {
             </div>
           </>
         )}
-      </AdminLayout>
+
+      <Dialog open={!!dialogEquipment} onOpenChange={(open) => !open && setDialogEquipment(null)}>
+        <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{dialogEquipment?.name}</DialogTitle>
+          </DialogHeader>
+          {dialogEquipment && (() => {
+            const dlgManufacturer = manufacturerById.get(dialogEquipment.manufacturerId);
+            const dlgPhoto = dialogEquipment.photos?.find(p => p.isPrimary) ?? dialogEquipment.photos?.[0];
+            return (
+              <div className="space-y-4">
+                {dlgPhoto && (
+                  <img src={dlgPhoto.url} alt={dialogEquipment.name} className="h-40 w-full rounded-lg object-cover" />
+                )}
+                <div className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
+                  {dlgManufacturer && (
+                    <>
+                      <span className="font-semibold text-muted-foreground">Fabricante</span>
+                      <span>{dlgManufacturer.name}</span>
+                    </>
+                  )}
+                  {dialogEquipment.model && (
+                    <>
+                      <span className="font-semibold text-muted-foreground">Modelo</span>
+                      <span>{dialogEquipment.model}</span>
+                    </>
+                  )}
+                  {dialogEquipment.requirement && (
+                    <>
+                      <span className="font-semibold text-muted-foreground">Requisito</span>
+                      <span>{dialogEquipment.requirement}</span>
+                    </>
+                  )}
+                </div>
+                {dialogEquipment.scope && (
+                  <div>
+                    <p className="mb-2 text-sm font-semibold">Escopo</p>
+                    <div
+                      className="prose prose-sm max-w-none text-sm text-foreground"
+                      dangerouslySetInnerHTML={{ __html: dialogEquipment.scope }}
+                    />
+                  </div>
+                )}
+                {dialogEquipment.riskAnalysis && (
+                  <div>
+                    <p className="mb-2 text-sm font-semibold">Análise de Risco</p>
+                    <div
+                      className="prose prose-sm max-w-none text-sm text-foreground"
+                      dangerouslySetInnerHTML={{ __html: dialogEquipment.riskAnalysis }}
+                    />
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+        </DialogContent>
+      </Dialog>
+    </AdminLayout>
     );
   }
 
