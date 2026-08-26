@@ -2,8 +2,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ImagePlus, Info, Save, Star, Trash2 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import AdminLayout from "@/components/AdminLayout";
+import AuditHistoryLink from "@/components/AuditHistoryLink";
 import RichTextEditor from "@/components/RichTextEditor";
 import {
+  AUDIT_ENTITIES,
   createEquipment,
   CriticalAnalysisDto,
   deleteEquipmentPhoto,
@@ -293,13 +295,16 @@ const CadastrarEquipamento = () => {
         Voltar para equipamentos
       </button>
 
-      <div className="mb-8">
-        <h1 className="font-heading text-2xl font-bold tracking-tight">
-          {isEditing ? "Editar Equipamento" : "Cadastrar Novo Equipamento"}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Use fabricantes cadastrados no backend.
-        </p>
+      <div className="mb-8 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="font-heading text-2xl font-bold tracking-tight">
+            {isEditing ? "Editar Equipamento" : "Cadastrar Novo Equipamento"}
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Use fabricantes cadastrados no backend.
+          </p>
+        </div>
+        {isEditing && id && <AuditHistoryLink entityName={AUDIT_ENTITIES.Equipment} entityId={id} />}
       </div>
 
       {message && (

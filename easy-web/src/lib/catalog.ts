@@ -13,6 +13,69 @@ export interface CriticalAnalysisDto {
   content: string;
 }
 
+export interface AuditLogDto {
+  id: string;
+  entityName: string;
+  entityId: string;
+  action: "Created" | "Updated" | "Deleted";
+  propertyName: string | null;
+  oldValue: string | null;
+  newValue: string | null;
+  changedByUserId: string | null;
+  changedByUserName: string;
+  changedAt: string;
+}
+
+export interface AuditLogFilters {
+  entityName?: string;
+  entityId?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export const AUDIT_ENTITIES = {
+  Equipment: "Equipment",
+  Service: "Service",
+  Manufacturer: "Manufacturer",
+  CriticalAnalysis: "CriticalAnalysis",
+  Client: "Client",
+  Proposal: "Proposal",
+  User: "User",
+} as const;
+
+export const AUDIT_ENTITY_LABELS: Record<string, string> = {
+  [AUDIT_ENTITIES.Equipment]: "Equipamento",
+  [AUDIT_ENTITIES.Service]: "Serviço",
+  [AUDIT_ENTITIES.Manufacturer]: "Fabricante",
+  [AUDIT_ENTITIES.CriticalAnalysis]: "Análise Crítica",
+  [AUDIT_ENTITIES.Client]: "Cliente",
+  [AUDIT_ENTITIES.Proposal]: "Proposta",
+  [AUDIT_ENTITIES.User]: "Usuário",
+};
+
+export const AUDIT_ACTION_LABELS: Record<AuditLogDto["action"], string> = {
+  Created: "Criado",
+  Updated: "Atualizado",
+  Deleted: "Excluído",
+};
+
+export const getAuditEntityLabel = (entityName: string) =>
+  AUDIT_ENTITY_LABELS[entityName] ?? entityName;
+
+export const getAuditActionLabel = (action: AuditLogDto["action"]) => AUDIT_ACTION_LABELS[action];
+
+export const getAuditActionClass = (action: AuditLogDto["action"]) => {
+  if (action === "Created") {
+    return "bg-emerald-100 text-emerald-700";
+  }
+
+  if (action === "Deleted") {
+    return "bg-red-100 text-red-600";
+  }
+
+  return "bg-amber-100 text-amber-700";
+};
+
 export interface EquipmentPhotoDto {
   id: string;
   url: string;
@@ -423,6 +486,13 @@ export const deleteCriticalAnalysis = async (id: string): Promise<void> =>
   request<void>(`/api/criticalanalyses/${id}`, {
     method: "DELETE",
   });
+
+export const getAuditLogs = async (params: AuditLogFilters = {}): Promise<AuditLogDto[]> => {
+  const payload = await request<AuditLogDto[] | { $values?: AuditLogDto[] }>(
+    `/api/auditlogs${buildQuery(params)}`,
+  );
+  return unwrapCollection(payload);
+};
 
 export const getEquipments = async (params: {
   search?: string;

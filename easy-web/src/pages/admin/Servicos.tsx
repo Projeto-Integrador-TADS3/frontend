@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import AdminLayout from "@/components/AdminLayout";
+import AuditHistoryLink from "@/components/AuditHistoryLink";
 import { ChevronLeft, ChevronRight, Pencil, Plus, Save, Search, Trash2, X } from "lucide-react";
 import {
+  AUDIT_ENTITIES,
   ServiceDto,
   EquipmentDto,
   CreateServicePayload,
@@ -226,7 +228,12 @@ const Servicos = () => {
         <DialogContent className="sm:max-w-[600px]">
           <form onSubmit={handleSubmit}>
             <DialogHeader className="mb-4">
-              <DialogTitle>{editingServiceId ? "Editar serviço" : "Novo serviço"}</DialogTitle>
+              <div className="flex items-center justify-between gap-3 pr-6">
+                <DialogTitle>{editingServiceId ? "Editar serviço" : "Novo serviço"}</DialogTitle>
+                {editingServiceId && (
+                  <AuditHistoryLink entityName={AUDIT_ENTITIES.Service} entityId={editingServiceId} />
+                )}
+              </div>
             </DialogHeader>
 
             <div className="grid gap-4 md:grid-cols-2">
