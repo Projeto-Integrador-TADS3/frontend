@@ -229,7 +229,7 @@ export const getProposalStatusClass = (status: number | string) => {
 };
 
 export const formatCurrency = (value: number) =>
-  (value / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 const readErrorMessage = async (response: Response) => {
   try {
