@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import AdminLayout from "@/components/AdminLayout";
-import { ChevronLeft, ChevronRight, Pencil, Plus, Save, Search, Trash2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, History, Pencil, Plus, Save, Search, Trash2, X } from "lucide-react";
 import {
   ServiceDto,
   EquipmentDto,
@@ -22,7 +23,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/AuthContext";
-import { canManagePricing, isEngenheiro } from "@/lib/roles";
+import { canManagePricing, isAdmin, isEngenheiro } from "@/lib/roles";
 
 const SERVICE_TYPE_EXTERNO = "2";
 const SERVICE_TYPE_INTERNO = "1";
@@ -226,7 +227,18 @@ const Servicos = () => {
         <DialogContent className="sm:max-w-[600px]">
           <form onSubmit={handleSubmit}>
             <DialogHeader className="mb-4">
-              <DialogTitle>{editingServiceId ? "Editar serviço" : "Novo serviço"}</DialogTitle>
+              <div className="flex items-center justify-between gap-3 pr-6">
+                <DialogTitle>{editingServiceId ? "Editar serviço" : "Novo serviço"}</DialogTitle>
+                {editingServiceId && isAdmin(role) && (
+                  <Link
+                    to={`/admin/historico?entityName=Service&entityId=${editingServiceId}`}
+                    className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    <History className="h-3.5 w-3.5" />
+                    Ver histórico
+                  </Link>
+                )}
+              </div>
             </DialogHeader>
 
             <div className="grid gap-4 md:grid-cols-2">

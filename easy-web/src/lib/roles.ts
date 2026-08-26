@@ -6,6 +6,8 @@ export const ROLES = {
 
 export const isEngenheiro = (role?: string) => role === ROLES.Engenheiro;
 
+export const isAdmin = (role?: string) => role === ROLES.Admin;
+
 export const canManageManufacturers = (role?: string) =>
   role === ROLES.Admin || role === ROLES.Comercial;
 

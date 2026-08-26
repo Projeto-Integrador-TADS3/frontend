@@ -13,6 +13,26 @@ export interface CriticalAnalysisDto {
   content: string;
 }
 
+export interface AuditLogDto {
+  id: string;
+  entityName: string;
+  entityId: string;
+  action: "Created" | "Updated" | "Deleted";
+  propertyName: string | null;
+  oldValue: string | null;
+  newValue: string | null;
+  changedByUserId: string | null;
+  changedByUserName: string;
+  changedAt: string;
+}
+
+export interface AuditLogFilters {
+  entityName?: string;
+  entityId?: string;
+  page?: number;
+  pageSize?: number;
+}
+
 export interface EquipmentPhotoDto {
   id: string;
   url: string;
@@ -423,6 +443,13 @@ export const deleteCriticalAnalysis = async (id: string): Promise<void> =>
   request<void>(`/api/criticalanalyses/${id}`, {
     method: "DELETE",
   });
+
+export const getAuditLogs = async (params: AuditLogFilters = {}): Promise<AuditLogDto[]> => {
+  const payload = await request<AuditLogDto[] | { $values?: AuditLogDto[] }>(
+    `/api/auditlogs${buildQuery(params)}`,
+  );
+  return unwrapCollection(payload);
+};
 
 export const getEquipments = async (params: {
   search?: string;

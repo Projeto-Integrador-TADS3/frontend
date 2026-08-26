@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ImagePlus, Info, Save, Star, Trash2 } from "lucide-react";
+import { ArrowLeft, History, ImagePlus, Info, Save, Star, Trash2 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import AdminLayout from "@/components/AdminLayout";
 import RichTextEditor from "@/components/RichTextEditor";
+import { useAuth } from "@/contexts/AuthContext";
+import { isAdmin } from "@/lib/roles";
 import {
   createEquipment,
   CriticalAnalysisDto,
@@ -51,6 +53,7 @@ const CadastrarEquipamento = () => {
   const navigate = useNavigate();
   const { id } = useParams();
   const isEditing = Boolean(id);
+  const { session } = useAuth();
   const [name, setName] = useState("");
   const [manufacturerId, setManufacturerId] = useState("");
   const [model, setModel] = useState("");
@@ -293,13 +296,24 @@ const CadastrarEquipamento = () => {
         Voltar para equipamentos
       </button>
 
-      <div className="mb-8">
-        <h1 className="font-heading text-2xl font-bold tracking-tight">
-          {isEditing ? "Editar Equipamento" : "Cadastrar Novo Equipamento"}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Use fabricantes cadastrados no backend.
-        </p>
+      <div className="mb-8 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="font-heading text-2xl font-bold tracking-tight">
+            {isEditing ? "Editar Equipamento" : "Cadastrar Novo Equipamento"}
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Use fabricantes cadastrados no backend.
+          </p>
+        </div>
+        {isEditing && isAdmin(session?.user.role) && (
+          <Link
+            to={`/admin/historico?entityName=Equipment&entityId=${id}`}
+            className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <History className="h-3.5 w-3.5" />
+            Ver histórico
+          </Link>
+        )}
       </div>
 
       {message && (

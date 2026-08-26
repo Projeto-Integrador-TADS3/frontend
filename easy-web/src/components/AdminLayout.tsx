@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
-import { Search, HelpCircle, LayoutDashboard, FileText, Users, Monitor, LogOut, Factory, Wrench, ShieldAlert } from "lucide-react";
+import { Search, HelpCircle, LayoutDashboard, FileText, Users, Monitor, LogOut, Factory, Wrench, ShieldAlert, History } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
-import { isEngenheiro } from "@/lib/roles";
+import { isEngenheiro, isAdmin } from "@/lib/roles";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -34,6 +34,7 @@ const navItems = [
   { label: "Serviços", icon: Wrench, to: "/admin/servicos" },
   { label: "Equipamentos", icon: Monitor, to: "/admin/equipamentos" },
   { label: "Usuários", icon: Users, to: "/admin/usuarios" },
+  { label: "Histórico", icon: History, to: "/admin/historico" },
 ];
 
 const AdminLayout = ({ children, title }: AdminLayoutProps) => {
@@ -55,9 +56,11 @@ const AdminLayout = ({ children, title }: AdminLayoutProps) => {
     navigate("/", { replace: true });
   };
 
-  const visibleNavItems = navItems.filter(
-    (item) => item.to !== "/admin/fabricantes" || !isEngenheiro(session?.user.role),
-  );
+  const visibleNavItems = navItems.filter((item) => {
+    if (item.to === "/admin/fabricantes") return !isEngenheiro(session?.user.role);
+    if (item.to === "/admin/historico") return isAdmin(session?.user.role);
+    return true;
+  });
 
   const filteredNavItems = visibleNavItems.filter((item) =>
     item.label.toLowerCase().includes(searchQuery.toLowerCase())
