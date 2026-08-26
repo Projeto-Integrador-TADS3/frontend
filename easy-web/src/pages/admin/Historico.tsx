@@ -1,52 +1,62 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import AdminLayout from "@/components/AdminLayout";
-import { History, X } from "lucide-react";
-import { AuditLogDto, getAuditLogs } from "@/lib/catalog";
+import { ChevronLeft, ChevronRight, History, Search, X } from "lucide-react";
+import {
+  AUDIT_ENTITIES,
+  AuditLogDto,
+  getAuditActionClass,
+  getAuditActionLabel,
+  getAuditEntityLabel,
+  getAuditLogs,
+} from "@/lib/catalog";
 
-const ENTITY_OPTIONS = [
+const ENTITY_FILTER_OPTIONS = [
   { value: "", label: "Todas as entidades" },
-  { value: "Equipment", label: "Equipamento" },
-  { value: "Service", label: "Serviço" },
-  { value: "Manufacturer", label: "Fabricante" },
-  { value: "CriticalAnalysis", label: "Análise Crítica" },
-  { value: "Client", label: "Cliente" },
-  { value: "Proposal", label: "Proposta" },
-  { value: "User", label: "Usuário" },
+  ...Object.values(AUDIT_ENTITIES).map((value) => ({ value, label: getAuditEntityLabel(value) })),
 ];
 
-const ACTION_LABELS: Record<AuditLogDto["action"], string> = {
-  Created: "Criado",
-  Updated: "Atualizado",
-  Deleted: "Excluído",
-};
-
-const ACTION_STYLES: Record<AuditLogDto["action"], string> = {
-  Created: "bg-emerald-100 text-emerald-700",
-  Updated: "bg-amber-100 text-amber-700",
-  Deleted: "bg-red-100 text-red-600",
-};
-
-const entityLabel = (entityName: string) =>
-  ENTITY_OPTIONS.find((option) => option.value === entityName)?.label ?? entityName;
+const PAGE_SIZE = 50;
 
 const formatDateTime = (value: string) => new Date(value).toLocaleString("pt-BR");
+
+const matchesSearch = (log: AuditLogDto, term: string) =>
+  [
+    getAuditEntityLabel(log.entityName),
+    log.propertyName,
+    log.oldValue,
+    log.newValue,
+    log.changedByUserName,
+  ]
+    .filter(Boolean)
+    .some((value) => value!.toLowerCase().includes(term));
 
 const Historico = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const entityName = searchParams.get("entityName") ?? "";
   const entityId = searchParams.get("entityId") ?? "";
 
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState("");
   const [logs, setLogs] = useState<AuditLogDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
+
+  useEffect(() => {
+    setPage(1);
+  }, [entityName, entityId]);
 
   useEffect(() => {
     let isMounted = true;
     setIsLoading(true);
     setErrorMessage("");
 
-    getAuditLogs({ entityName: entityName || undefined, entityId: entityId || undefined, pageSize: 200 })
+    getAuditLogs({
+      entityName: entityName || undefined,
+      entityId: entityId || undefined,
+      page,
+      pageSize: PAGE_SIZE,
+    })
       .then((items) => {
         if (isMounted) {
           setLogs(items);
@@ -68,7 +78,7 @@ const Historico = () => {
     return () => {
       isMounted = false;
     };
-  }, [entityName, entityId]);
+  }, [entityName, entityId, page]);
 
   const hasFilters = entityName !== "" || entityId !== "";
 
@@ -85,9 +95,15 @@ const Historico = () => {
   const clearFilters = () => setSearchParams(new URLSearchParams());
 
   const filteredEntityLabel = useMemo(
-    () => (entityName ? entityLabel(entityName) : null),
+    () => (entityName ? getAuditEntityLabel(entityName) : null),
     [entityName],
   );
+
+  const term = search.trim().toLowerCase();
+  const visibleLogs = term ? logs.filter((log) => matchesSearch(log, term)) : logs;
+
+  const canGoPrevious = page > 1;
+  const canGoNext = logs.length === PAGE_SIZE;
 
   return (
     <AdminLayout title="Histórico">
@@ -99,12 +115,23 @@ const Historico = () => {
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
+        <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2.5 md:w-72">
+          <Search className="h-4 w-4 text-muted-foreground" />
+          <input
+            type="text"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Buscar nesta página (campo, valor, usuário)..."
+            className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+          />
+        </div>
+
         <select
           value={entityName}
           onChange={(event) => updateFilter("entityName", event.target.value)}
           className="rounded-lg border border-border bg-card px-3 py-2.5 text-sm outline-none"
         >
-          {ENTITY_OPTIONS.map((option) => (
+          {ENTITY_FILTER_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
             </option>
@@ -159,7 +186,7 @@ const Historico = () => {
                 </tr>
               )}
 
-              {!isLoading && logs.length === 0 && (
+              {!isLoading && visibleLogs.length === 0 && (
                 <tr>
                   <td className="px-6 py-8 text-center text-muted-foreground" colSpan={6}>
                     Nenhuma alteração encontrada.
@@ -168,7 +195,7 @@ const Historico = () => {
               )}
 
               {!isLoading &&
-                logs.map((log) => (
+                visibleLogs.map((log) => (
                   <tr
                     key={log.id}
                     className="border-b border-border last:border-0 transition-colors hover:bg-accent/30"
@@ -176,12 +203,12 @@ const Historico = () => {
                     <td className="whitespace-nowrap px-6 py-4 text-muted-foreground">
                       {formatDateTime(log.changedAt)}
                     </td>
-                    <td className="px-6 py-4 font-medium">{entityLabel(log.entityName)}</td>
+                    <td className="px-6 py-4 font-medium">{getAuditEntityLabel(log.entityName)}</td>
                     <td className="px-6 py-4">
                       <span
-                        className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${ACTION_STYLES[log.action]}`}
+                        className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${getAuditActionClass(log.action)}`}
                       >
-                        {ACTION_LABELS[log.action]}
+                        {getAuditActionLabel(log.action)}
                       </span>
                     </td>
                     <td className="px-6 py-4 text-muted-foreground">{log.propertyName ?? "—"}</td>
@@ -206,10 +233,31 @@ const Historico = () => {
         <div className="flex items-center justify-between border-t border-border px-6 py-4">
           <p className="text-xs text-muted-foreground">
             {filteredEntityLabel
-              ? `Mostrando ${logs.length} alterações em ${filteredEntityLabel}`
-              : `Mostrando ${logs.length} alterações`}
+              ? `Página ${page} — ${visibleLogs.length} alterações em ${filteredEntityLabel}`
+              : `Página ${page} — ${visibleLogs.length} alterações`}
           </p>
-          <History className="h-4 w-4 text-muted-foreground" />
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              disabled={!canGoPrevious || isLoading}
+              onClick={() => setPage((current) => Math.max(1, current - 1))}
+              className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <span className="flex h-8 w-8 items-center justify-center rounded-md bg-foreground text-sm font-medium text-background">
+              {page}
+            </span>
+            <button
+              type="button"
+              disabled={!canGoNext || isLoading}
+              onClick={() => setPage((current) => current + 1)}
+              className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+            <History className="ml-2 h-4 w-4 text-muted-foreground" />
+          </div>
         </div>
       </div>
     </AdminLayout>

@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, History, ImagePlus, Info, Save, Star, Trash2 } from "lucide-react";
+import { ArrowLeft, ImagePlus, Info, Save, Star, Trash2 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import AdminLayout from "@/components/AdminLayout";
+import AuditHistoryLink from "@/components/AuditHistoryLink";
 import RichTextEditor from "@/components/RichTextEditor";
-import { useAuth } from "@/contexts/AuthContext";
-import { isAdmin } from "@/lib/roles";
 import {
+  AUDIT_ENTITIES,
   createEquipment,
   CriticalAnalysisDto,
   deleteEquipmentPhoto,
@@ -53,7 +53,6 @@ const CadastrarEquipamento = () => {
   const navigate = useNavigate();
   const { id } = useParams();
   const isEditing = Boolean(id);
-  const { session } = useAuth();
   const [name, setName] = useState("");
   const [manufacturerId, setManufacturerId] = useState("");
   const [model, setModel] = useState("");
@@ -305,15 +304,7 @@ const CadastrarEquipamento = () => {
             Use fabricantes cadastrados no backend.
           </p>
         </div>
-        {isEditing && isAdmin(session?.user.role) && (
-          <Link
-            to={`/admin/historico?entityName=Equipment&entityId=${id}`}
-            className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <History className="h-3.5 w-3.5" />
-            Ver histórico
-          </Link>
-        )}
+        {isEditing && id && <AuditHistoryLink entityName={AUDIT_ENTITIES.Equipment} entityId={id} />}
       </div>
 
       {message && (
