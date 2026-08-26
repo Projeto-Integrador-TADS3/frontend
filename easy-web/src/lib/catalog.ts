@@ -19,6 +19,7 @@ export interface EquipmentDto {
   name: string;
   manufacturerId: string;
   model: string;
+  technology: string;
   requirement: string;
   scope: string;
   riskAnalysis: string;
@@ -34,6 +35,7 @@ export interface CreateEquipmentPayload {
   name: string;
   manufacturerId: string;
   model: string;
+  technology: string;
   requirement: string;
   scope: string;
   riskAnalysis: string;
