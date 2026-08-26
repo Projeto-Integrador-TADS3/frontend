@@ -32,6 +32,14 @@ export interface RegisterPayload {
 const AUTH_STORAGE_KEY = "easy.auth.session";
 const API_BASE_URL = import.meta.env.VITE_API_URL ?? "";
 
+export const safeFetch = async (input: string, init?: RequestInit): Promise<Response> => {
+  try {
+    return await fetch(input, init);
+  } catch {
+    throw new Error("Erro de conexão. Verifique sua internet e tente novamente.");
+  }
+};
+
 const getStorage = (rememberMe = true) =>
   rememberMe ? window.localStorage : window.sessionStorage;
 
@@ -126,7 +134,7 @@ export const refreshSession = async (): Promise<AuthSession | null> => {
     return null;
   }
 
-  const response = await fetch(`${API_BASE_URL}/api/auth/refresh`, {
+  const response = await safeFetch(`${API_BASE_URL}/api/auth/refresh`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -157,7 +165,7 @@ export const authFetch = async (
   }
 
   const url = input.startsWith("http") ? input : `${API_BASE_URL}${input}`;
-  const response = await fetch(url, { ...init, headers });
+  const response = await safeFetch(url, { ...init, headers });
 
   if (response.status !== 401) {
     return response;
@@ -170,7 +178,7 @@ export const authFetch = async (
   }
 
   headers.set("Authorization", `Bearer ${refreshedSession.token}`);
-  return fetch(url, { ...init, headers });
+  return safeFetch(url, { ...init, headers });
 };
 
 export const login = async ({
@@ -181,7 +189,7 @@ export const login = async ({
   const identifier = email.trim();
   const isEmailLogin = identifier.includes("@");
 
-  const response = await fetch(
+  const response = await safeFetch(
     `${API_BASE_URL}${isEmailLogin ? "/api/auth/login" : "/api/auth/login/cpf"}`,
     {
       method: "POST",
