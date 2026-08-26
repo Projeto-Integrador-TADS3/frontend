@@ -20,6 +20,7 @@ import CreateAccount from "./pages/CriarConta.tsx";
 import Clientes from "./pages/admin/Clientes.tsx";
 import Fabricantes from "./pages/admin/Fabricantes.tsx";
 import Servicos from "./pages/admin/Servicos.tsx";
+import AnalisesCriticas from "./pages/admin/AnalisesCriticas.tsx";
 
 const queryClient = new QueryClient();
 
@@ -45,6 +46,7 @@ const App = () => (
                 <Route path="/admin/fabricantes" element={<Fabricantes />} />
               </Route>
               <Route path="/admin/servicos" element={<Servicos />} />
+              <Route path="/admin/analises-criticas" element={<AnalisesCriticas />} />
               <Route path="/admin/equipamentos" element={<Equipamentos />} />
               <Route path="/admin/equipamentos/novo" element={<CadastrarEquipamento />} />
               <Route path="/admin/equipamentos/:id" element={<CadastrarEquipamento />} />

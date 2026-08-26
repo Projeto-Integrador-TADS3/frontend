@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ImagePlus, Info, Save, Star, Trash2 } from "lucide-react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import AdminLayout from "@/components/AdminLayout";
 import RichTextEditor from "@/components/RichTextEditor";
 import {
   createEquipment,
+  CriticalAnalysisDto,
   deleteEquipmentPhoto,
   EquipmentDto,
   EquipmentPhotoDto,
+  getCriticalAnalyses,
   getEquipment,
   getManufacturers,
   ManufacturerDto,
@@ -30,7 +32,7 @@ interface EquipmentFormSnapshot {
   technology: string;
   requirement: string;
   scope: string;
-  criticalAnalysis: string;
+  criticalAnalysisId: string;
   isActive: boolean;
 }
 
@@ -41,7 +43,7 @@ const emptySnapshot: EquipmentFormSnapshot = {
   technology: "",
   requirement: "",
   scope: "",
-  criticalAnalysis: "",
+  criticalAnalysisId: "",
   isActive: true,
 };
 
@@ -55,9 +57,10 @@ const CadastrarEquipamento = () => {
   const [technology, setTechnology] = useState("");
   const [requirement, setRequirement] = useState("");
   const [scope, setScope] = useState("");
-  const [criticalAnalysis, setCriticalAnalysis] = useState("");
+  const [criticalAnalysisId, setCriticalAnalysisId] = useState("");
   const [isActive, setIsActive] = useState(true);
   const [manufacturers, setManufacturers] = useState<ManufacturerDto[]>([]);
+  const [criticalAnalyses, setCriticalAnalyses] = useState<CriticalAnalysisDto[]>([]);
   const [photos, setPhotos] = useState<EquipmentPhotoDto[]>([]);
   const [pendingPhotos, setPendingPhotos] = useState<File[]>([]);
   const [pendingPhotoUrls, setPendingPhotoUrls] = useState<string[]>([]);
@@ -78,10 +81,14 @@ const CadastrarEquipamento = () => {
     const load = async () => {
       setIsLoading(true);
       try {
-        const manufacturerItems = await getManufacturers();
+        const [manufacturerItems, criticalAnalysisItems] = await Promise.all([
+          getManufacturers(),
+          getCriticalAnalyses(),
+        ]);
 
         if (!isMounted) return;
         setManufacturers(manufacturerItems);
+        setCriticalAnalyses(criticalAnalysisItems);
 
         if (id) {
           const equipment = await getEquipment(id);
@@ -93,7 +100,7 @@ const CadastrarEquipamento = () => {
           setTechnology(equipment.technology ?? "");
           setRequirement(equipment.requirement);
           setScope(equipment.scope);
-          setCriticalAnalysis(equipment.criticalAnalysis ?? "");
+          setCriticalAnalysisId(equipment.criticalAnalysisId ?? "");
           setIsActive(equipment.isActive);
           setPhotos(equipment.photos ?? []);
           setInitialSnapshot({
@@ -103,7 +110,7 @@ const CadastrarEquipamento = () => {
             technology: equipment.technology ?? "",
             requirement: equipment.requirement,
             scope: equipment.scope,
-            criticalAnalysis: equipment.criticalAnalysis ?? "",
+            criticalAnalysisId: equipment.criticalAnalysisId ?? "",
             isActive: equipment.isActive,
           });
         } else {
@@ -130,7 +137,7 @@ const CadastrarEquipamento = () => {
   }, [id]);
 
   const canSubmit =
-    name.trim() && manufacturerId && model.trim() && technology.trim() && requirement.trim() && criticalAnalysis.trim();
+    name.trim() && manufacturerId && model.trim() && technology.trim() && requirement.trim() && criticalAnalysisId;
 
   const isDirty = useMemo(() => {
     const fieldsChanged =
@@ -140,7 +147,7 @@ const CadastrarEquipamento = () => {
       technology !== initialSnapshot.technology ||
       requirement !== initialSnapshot.requirement ||
       scope !== initialSnapshot.scope ||
-      criticalAnalysis !== initialSnapshot.criticalAnalysis ||
+      criticalAnalysisId !== initialSnapshot.criticalAnalysisId ||
       isActive !== initialSnapshot.isActive;
 
     return fieldsChanged || (!isEditing && pendingPhotos.length > 0);
@@ -151,7 +158,7 @@ const CadastrarEquipamento = () => {
     technology,
     requirement,
     scope,
-    criticalAnalysis,
+    criticalAnalysisId,
     isActive,
     initialSnapshot,
     isEditing,
@@ -251,7 +258,7 @@ const CadastrarEquipamento = () => {
         technology: technology.trim(),
         requirement: requirement.trim(),
         scope: scope.trim(),
-        criticalAnalysis: criticalAnalysis.trim(),
+        criticalAnalysisId,
         isActive,
       };
 
@@ -395,11 +402,25 @@ const CadastrarEquipamento = () => {
 
             <div>
               <label className="mb-1.5 block text-sm font-medium">Análise Crítica</label>
-              <RichTextEditor
-                value={criticalAnalysis}
-                onChange={setCriticalAnalysis}
-                placeholder="Descreva a análise crítica do equipamento."
-              />
+              <select
+                value={criticalAnalysisId}
+                onChange={(event) => setCriticalAnalysisId(event.target.value)}
+                className="w-full rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none transition-colors focus:border-foreground"
+              >
+                <option value="">Selecione uma análise crítica</option>
+                {criticalAnalyses.map((analysis) => (
+                  <option key={analysis.id} value={analysis.id}>
+                    {analysis.title}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Não encontrou a análise certa?{" "}
+                <Link to="/admin/analises-criticas" className="underline hover:text-foreground">
+                  Cadastre uma nova
+                </Link>
+                .
+              </p>
             </div>
 
             <label className="flex items-center gap-2.5 text-sm font-medium">
