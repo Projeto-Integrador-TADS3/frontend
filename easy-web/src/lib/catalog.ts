@@ -1,4 +1,4 @@
-import { authFetch } from "@/lib/auth";
+import { authFetch, safeFetch } from "@/lib/auth";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL ?? "";
 
@@ -354,7 +354,7 @@ const request = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
 };
 
 const publicRequest = async <T>(path: string): Promise<T> => {
-  const response = await fetch(`${API_BASE_URL}${path}`);
+  const response = await safeFetch(`${API_BASE_URL}${path}`);
 
   if (!response.ok) {
     throw new Error(await readErrorMessage(response));
