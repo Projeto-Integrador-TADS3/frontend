@@ -7,6 +7,12 @@ export interface ManufacturerDto {
   name: string;
 }
 
+export interface CriticalAnalysisDto {
+  id: string;
+  title: string;
+  content: string;
+}
+
 export interface EquipmentPhotoDto {
   id: string;
   url: string;
@@ -22,7 +28,7 @@ export interface EquipmentDto {
   technology: string;
   requirement: string;
   scope: string;
-  criticalAnalysis: string;
+  criticalAnalysisId: string;
   isActive: boolean;
   photos?: EquipmentPhotoDto[];
 }
@@ -38,7 +44,7 @@ export interface CreateEquipmentPayload {
   technology: string;
   requirement: string;
   scope: string;
-  criticalAnalysis: string;
+  criticalAnalysisId: string;
   isActive: boolean;
 }
 
@@ -107,6 +113,13 @@ export interface CreateManufacturerPayload {
 }
 
 export type UpdateManufacturerPayload = CreateManufacturerPayload;
+
+export interface CreateCriticalAnalysisPayload {
+  title: string;
+  content: string;
+}
+
+export type UpdateCriticalAnalysisPayload = CreateCriticalAnalysisPayload;
 
 export interface ProposalServiceDto {
   serviceId: string;
@@ -376,6 +389,38 @@ export const updateManufacturer = async (
 
 export const deleteManufacturer = async (id: string): Promise<void> =>
   request<void>(`/api/manufacturers/${id}`, {
+    method: "DELETE",
+  });
+
+export const getCriticalAnalyses = async (): Promise<CriticalAnalysisDto[]> => {
+  const payload = await request<CriticalAnalysisDto[] | { $values?: CriticalAnalysisDto[] }>(
+    "/api/criticalanalyses",
+  );
+  return unwrapCollection(payload);
+};
+
+export const createCriticalAnalysis = async (
+  payload: CreateCriticalAnalysisPayload,
+): Promise<CriticalAnalysisDto> =>
+  request<CriticalAnalysisDto>("/api/criticalanalyses", {
+    method: "POST",
+    ...jsonBody(payload),
+  });
+
+export const getCriticalAnalysis = async (id: string): Promise<CriticalAnalysisDto> =>
+  request<CriticalAnalysisDto>(`/api/criticalanalyses/${id}`);
+
+export const updateCriticalAnalysis = async (
+  id: string,
+  payload: UpdateCriticalAnalysisPayload,
+): Promise<CriticalAnalysisDto> =>
+  request<CriticalAnalysisDto>(`/api/criticalanalyses/${id}`, {
+    method: "PUT",
+    ...jsonBody(payload),
+  });
+
+export const deleteCriticalAnalysis = async (id: string): Promise<void> =>
+  request<void>(`/api/criticalanalyses/${id}`, {
     method: "DELETE",
   });
 

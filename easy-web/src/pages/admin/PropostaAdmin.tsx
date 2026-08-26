@@ -12,11 +12,13 @@ import {
 import {
   approveProposal,
   ClientDto,
+  CriticalAnalysisDto,
   deleteProposal,
   EquipmentDto,
   formatCurrency,
   getClient,
   getClients,
+  getCriticalAnalyses,
   getEquipments,
   getManufacturers,
   getProposal,
@@ -72,6 +74,7 @@ const PropostaAdmin = () => {
   const [services, setServices] = useState<ServiceDto[]>([]);
   const [equipments, setEquipments] = useState<EquipmentDto[]>([]);
   const [manufacturers, setManufacturers] = useState<ManufacturerDto[]>([]);
+  const [criticalAnalyses, setCriticalAnalyses] = useState<CriticalAnalysisDto[]>([]);
   const [usersById, setUsersById] = useState<Record<string, UserDto>>({});
   const [user, setUser] = useState<UserDto | null>(null);
   const [dialogEquipment, setDialogEquipment] = useState<EquipmentDto | null>(null);
@@ -90,12 +93,13 @@ const PropostaAdmin = () => {
     if (id) {
       getProposal(id)
         .then(async (proposalData) => {
-          const [clientData, serviceItems, equipmentItems, manufacturerItems, userData] =
+          const [clientData, serviceItems, equipmentItems, manufacturerItems, criticalAnalysisItems, userData] =
             await Promise.all([
               getClient(proposalData.clientId),
               getServices(),
               getEquipments({ includeInactive: true }),
               getManufacturers(),
+              getCriticalAnalyses(),
               getUserById(proposalData.userId).catch(() => null),
             ]);
 
@@ -108,6 +112,7 @@ const PropostaAdmin = () => {
           setServices(serviceItems);
           setEquipments(equipmentItems);
           setManufacturers(manufacturerItems);
+          setCriticalAnalyses(criticalAnalysisItems);
           setUser(userData);
         })
         .catch((error) => {
@@ -177,6 +182,11 @@ const PropostaAdmin = () => {
   const equipmentById = useMemo(
     () => new Map(equipments.map((equipment) => [equipment.id, equipment])),
     [equipments],
+  );
+
+  const criticalAnalysisById = useMemo(
+    () => new Map(criticalAnalyses.map((analysis) => [analysis.id, analysis])),
+    [criticalAnalyses],
   );
 
   const manufacturerById = useMemo(
@@ -490,6 +500,7 @@ const PropostaAdmin = () => {
           </DialogHeader>
           {dialogEquipment && (() => {
             const dlgManufacturer = manufacturerById.get(dialogEquipment.manufacturerId);
+            const dlgCriticalAnalysis = criticalAnalysisById.get(dialogEquipment.criticalAnalysisId);
             const dlgPhoto = dialogEquipment.photos?.find(p => p.isPrimary) ?? dialogEquipment.photos?.[0];
             return (
               <div className="space-y-4">
@@ -525,12 +536,14 @@ const PropostaAdmin = () => {
                     />
                   </div>
                 )}
-                {dialogEquipment.criticalAnalysis && (
+                {dlgCriticalAnalysis && (
                   <div>
-                    <p className="mb-2 text-sm font-semibold">Análise Crítica</p>
+                    <p className="mb-2 text-sm font-semibold">
+                      Análise Crítica <span className="font-normal text-muted-foreground">— {dlgCriticalAnalysis.title}</span>
+                    </p>
                     <div
                       className="prose prose-sm max-w-none text-sm text-foreground"
-                      dangerouslySetInnerHTML={{ __html: dialogEquipment.criticalAnalysis }}
+                      dangerouslySetInnerHTML={{ __html: dlgCriticalAnalysis.content }}
                     />
                   </div>
                 )}
