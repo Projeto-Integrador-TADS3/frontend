@@ -32,6 +32,7 @@ import {
   ServiceDto,
   UserDto,
 } from "@/lib/catalog";
+import { isEngenheiro } from "@/lib/roles";
 
 const shortId = (id: string) => id.slice(0, 8).toUpperCase();
 
@@ -79,6 +80,7 @@ const PropostaAdmin = () => {
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [deletingProposalId, setDeletingProposalId] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
+  const displayPrice = (value: number) => (isEngenheiro(role) ? "—" : formatCurrency(value));
 
   useEffect(() => {
     let isMounted = true;
@@ -314,7 +316,7 @@ const PropostaAdmin = () => {
                     Status: {getProposalStatusLabel(proposal.status)}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    Total: {formatCurrency(proposal.totalPrice)}
+                    Total: {displayPrice(proposal.totalPrice)}
                   </p>
                 </div>
               </div>
@@ -381,7 +383,7 @@ const PropostaAdmin = () => {
                 <div className="rounded-xl bg-foreground p-6 text-background">
                   <p className="text-xs font-medium opacity-80">Total da Proposta</p>
                   <p className="mt-2 font-heading text-3xl font-bold">
-                    {formatCurrency(proposal.totalPrice)}
+                    {displayPrice(proposal.totalPrice)}
                   </p>
                 </div>
               </div>
@@ -467,7 +469,7 @@ const PropostaAdmin = () => {
                                 {service ? getServiceTypeLabel(service.type) : "-"}
                               </td>
                               <td className="py-4 text-right font-semibold">
-                                {formatCurrency(item.priceAtTime)}
+                                {displayPrice(item.priceAtTime)}
                               </td>
                             </tr>
                           );
@@ -550,7 +552,7 @@ const PropostaAdmin = () => {
             Consulte propostas emitidas pelo backend.
           </p>
         </div>
-        {role !== "Engenheiro" && (
+        {!isEngenheiro(role) && (
           <button
             type="button"
             onClick={() => navigate("/propostas")}
@@ -633,7 +635,7 @@ const PropostaAdmin = () => {
                           <span className="font-medium">{clientName}</span>
                         </div>
                       </td>
-                      <td className="px-6 py-4 font-medium">{formatCurrency(item.totalPrice)}</td>
+                      <td className="px-6 py-4 font-medium">{displayPrice(item.totalPrice)}</td>
                       <td className="px-6 py-4">
                         <span
                           className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${getProposalStatusClass(

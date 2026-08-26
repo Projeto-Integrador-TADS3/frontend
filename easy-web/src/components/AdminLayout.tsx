@@ -2,6 +2,7 @@ import { useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { Search, HelpCircle, LayoutDashboard, FileText, Users, Monitor, LogOut, Factory, Wrench } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { isEngenheiro } from "@/lib/roles";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -53,7 +54,11 @@ const AdminLayout = ({ children, title }: AdminLayoutProps) => {
     navigate("/", { replace: true });
   };
 
-  const filteredNavItems = navItems.filter((item) =>
+  const visibleNavItems = navItems.filter(
+    (item) => item.to !== "/admin/fabricantes" || !isEngenheiro(session?.user.role),
+  );
+
+  const filteredNavItems = visibleNavItems.filter((item) =>
     item.label.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
@@ -76,7 +81,7 @@ const AdminLayout = ({ children, title }: AdminLayoutProps) => {
 
         {/* Nav links */}
         <nav className="flex-1 space-y-0.5 px-3 pt-2">
-          {navItems.map((item) => (
+          {visibleNavItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}

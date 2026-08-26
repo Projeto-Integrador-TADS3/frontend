@@ -47,6 +47,7 @@ import {
   SystemStatusDto,
   UserDto,
 } from "@/lib/catalog";
+import { isEngenheiro } from "@/lib/roles";
 
 type ProposalItemsPayload = ProposalDto["items"] | { $values?: ProposalDto["items"] };
 
@@ -82,6 +83,7 @@ const Dashboard = () => {
   const [healthStatus, setHealthStatus] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
+  const displayPrice = (value: number) => (isEngenheiro(role) ? "—" : formatCurrency(value));
 
   useEffect(() => {
     let isMounted = true;
@@ -210,14 +212,14 @@ const Dashboard = () => {
   const metrics = [
     {
       label: "Valor em propostas",
-      value: formatCurrency(dashboardSummary?.totalRevenue ?? totalRevenue),
+      value: displayPrice(dashboardSummary?.totalRevenue ?? totalRevenue),
       hint: "Total emitido no catálogo comercial",
       icon: TrendingUp,
       color: "bg-blue-50 text-blue-600",
     },
     {
       label: "Receita aprovada",
-      value: formatCurrency(dashboardSummary?.approvedRevenue ?? approvedRevenue),
+      value: displayPrice(dashboardSummary?.approvedRevenue ?? approvedRevenue),
       hint: `${conversionRate}% de conversão sobre propostas`,
       icon: Banknote,
       color: "bg-emerald-50 text-emerald-600",
@@ -232,7 +234,7 @@ const Dashboard = () => {
     {
       label: "Clientes",
       value: String(dashboardSummary?.totalClients ?? clients.length),
-      hint: `Ticket médio ${formatCurrency(dashboardSummary?.averageTicket ?? averageTicket)}`,
+      hint: `Ticket médio ${displayPrice(dashboardSummary?.averageTicket ?? averageTicket)}`,
       icon: Users,
       color: "bg-violet-50 text-violet-600",
     },
@@ -269,7 +271,7 @@ const Dashboard = () => {
             Dados operacionais carregados diretamente da API.
           </p>
         </div>
-        {role !== "Engenheiro" && (
+        {!isEngenheiro(role) && (
           <button
             onClick={() => navigate("/propostas")}
             className="rounded-lg bg-foreground px-4 py-2 text-sm font-semibold text-background transition-opacity hover:opacity-90"
@@ -315,7 +317,7 @@ const Dashboard = () => {
                   <Tooltip
                     formatter={(value, name, item) => [
                       `${value} propostas`,
-                      `${name} - ${formatCurrency(Number(item.payload.revenue ?? 0))}`,
+                      `${name} - ${displayPrice(Number(item.payload.revenue ?? 0))}`,
                     ]}
                   />
                 </PieChart>
@@ -358,7 +360,7 @@ const Dashboard = () => {
                   <CartesianGrid strokeDasharray="3 3" vertical={false} />
                   <XAxis dataKey="month" tickLine={false} axisLine={false} fontSize={11} />
                   <YAxis tickLine={false} axisLine={false} fontSize={11} width={48} />
-                  <Tooltip formatter={(value) => formatCurrency(Number(value))} />
+                  <Tooltip formatter={(value) => displayPrice(Number(value))} />
                   <Line
                     type="monotone"
                     dataKey="revenue"
@@ -551,7 +553,7 @@ const Dashboard = () => {
                         </div>
                       </td>
                       <td className="py-3.5 pr-4 font-medium">
-                        {formatCurrency(proposal.totalPrice)}
+                        {displayPrice(proposal.totalPrice)}
                       </td>
                       <td className="py-3.5 pr-4">
                         <span
