@@ -21,16 +21,24 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { useAuth } from "@/contexts/AuthContext";
+import { canManagePricing, isEngenheiro } from "@/lib/roles";
+
+const SERVICE_TYPE_EXTERNO = "2";
+const SERVICE_TYPE_INTERNO = "1";
 
 const emptyForm = {
   equipmentId: "",
   description: "",
   price: "",
   deadlineDays: "",
-  type: "1",
+  type: SERVICE_TYPE_INTERNO,
 };
 
 const Servicos = () => {
+  const { session } = useAuth();
+  const role = session?.user.role;
+  const canPrice = canManagePricing(role);
   const [services, setServices] = useState<ServiceDto[]>([]);
   const [equipments, setEquipments] = useState<EquipmentDto[]>([]);
   const [search, setSearch] = useState("");
@@ -97,7 +105,9 @@ const Servicos = () => {
     !isSubmitting;
 
   const openCreateForm = () => {
-    setForm(emptyForm);
+    setForm(
+      canPrice ? emptyForm : { ...emptyForm, type: SERVICE_TYPE_EXTERNO, price: "0" },
+    );
     setEditingServiceId(null);
     setIsFormOpen(true);
     setMessage("");
@@ -261,9 +271,13 @@ const Servicos = () => {
                   onChange={(event) =>
                     setForm((current) => ({ ...current, price: event.target.value }))
                   }
+                  disabled={!canPrice}
                   placeholder="0.00"
-                  className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
+                  className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground disabled:cursor-not-allowed disabled:opacity-50"
                 />
+                {!canPrice && (
+                  <p className="text-xs text-muted-foreground">Preço definido pelo Comercial.</p>
+                )}
               </div>
 
               <div className="flex flex-col gap-1">
@@ -287,10 +301,11 @@ const Servicos = () => {
                   onChange={(event) =>
                     setForm((current) => ({ ...current, type: event.target.value }))
                   }
-                  className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
+                  disabled={!canPrice}
+                  className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <option value="1">Interno</option>
-                  <option value="2">Externo</option>
+                  <option value={SERVICE_TYPE_INTERNO}>Interno</option>
+                  <option value={SERVICE_TYPE_EXTERNO}>Externo</option>
                 </select>
               </div>
             </div>
@@ -405,7 +420,7 @@ const Servicos = () => {
                       {getEquipmentName(service.equipmentId)}
                     </td>
                     <td className="px-6 py-4 text-muted-foreground">
-                      {formatCurrency(service.price)}
+                      {isEngenheiro(role) ? "—" : formatCurrency(service.price)}
                     </td>
                     <td className="px-6 py-4 text-muted-foreground">
                       {service.deadlineDays} dias
@@ -423,14 +438,16 @@ const Servicos = () => {
                     </td>
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => openEditForm(service)}
-                          className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                          aria-label="Editar serviço"
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </button>
+                        {(canPrice || Number(service.type) === 2) && (
+                          <button
+                            type="button"
+                            onClick={() => openEditForm(service)}
+                            className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                            aria-label="Editar serviço"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => handleDelete(service)}

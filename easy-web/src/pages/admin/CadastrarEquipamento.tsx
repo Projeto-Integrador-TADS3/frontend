@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ImagePlus, Info, Save, Star, Trash2 } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import AdminLayout from "@/components/AdminLayout";
@@ -15,6 +15,35 @@ import {
   updateEquipment,
   uploadEquipmentPhoto,
 } from "@/lib/catalog";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+
+interface EquipmentFormSnapshot {
+  name: string;
+  manufacturerId: string;
+  model: string;
+  technology: string;
+  requirement: string;
+  scope: string;
+  criticalAnalysis: string;
+  isActive: boolean;
+}
+
+const emptySnapshot: EquipmentFormSnapshot = {
+  name: "",
+  manufacturerId: "",
+  model: "",
+  technology: "",
+  requirement: "",
+  scope: "",
+  criticalAnalysis: "",
+  isActive: true,
+};
 
 const CadastrarEquipamento = () => {
   const navigate = useNavigate();
@@ -23,9 +52,10 @@ const CadastrarEquipamento = () => {
   const [name, setName] = useState("");
   const [manufacturerId, setManufacturerId] = useState("");
   const [model, setModel] = useState("");
+  const [technology, setTechnology] = useState("");
   const [requirement, setRequirement] = useState("");
   const [scope, setScope] = useState("");
-  const [riskAnalysis, setRiskAnalysis] = useState("");
+  const [criticalAnalysis, setCriticalAnalysis] = useState("");
   const [isActive, setIsActive] = useState(true);
   const [manufacturers, setManufacturers] = useState<ManufacturerDto[]>([]);
   const [photos, setPhotos] = useState<EquipmentPhotoDto[]>([]);
@@ -38,6 +68,9 @@ const CadastrarEquipamento = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [message, setMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
+  const [initialSnapshot, setInitialSnapshot] = useState<EquipmentFormSnapshot>(emptySnapshot);
+  const [isLeaveConfirmOpen, setIsLeaveConfirmOpen] = useState(false);
+  const [pendingLeavePath, setPendingLeavePath] = useState<string | null>(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -57,11 +90,24 @@ const CadastrarEquipamento = () => {
           setName(equipment.name);
           setManufacturerId(equipment.manufacturerId);
           setModel(equipment.model);
+          setTechnology(equipment.technology ?? "");
           setRequirement(equipment.requirement);
           setScope(equipment.scope);
-          setRiskAnalysis(equipment.riskAnalysis ?? "");
+          setCriticalAnalysis(equipment.criticalAnalysis ?? "");
           setIsActive(equipment.isActive);
           setPhotos(equipment.photos ?? []);
+          setInitialSnapshot({
+            name: equipment.name,
+            manufacturerId: equipment.manufacturerId,
+            model: equipment.model,
+            technology: equipment.technology ?? "",
+            requirement: equipment.requirement,
+            scope: equipment.scope,
+            criticalAnalysis: equipment.criticalAnalysis ?? "",
+            isActive: equipment.isActive,
+          });
+        } else {
+          setInitialSnapshot(emptySnapshot);
         }
       } catch (error) {
         if (isMounted) {
@@ -84,7 +130,50 @@ const CadastrarEquipamento = () => {
   }, [id]);
 
   const canSubmit =
-    name.trim() && manufacturerId && model.trim() && requirement.trim() && scope.trim() && riskAnalysis.trim();
+    name.trim() && manufacturerId && model.trim() && technology.trim() && requirement.trim() && criticalAnalysis.trim();
+
+  const isDirty = useMemo(() => {
+    const fieldsChanged =
+      name !== initialSnapshot.name ||
+      manufacturerId !== initialSnapshot.manufacturerId ||
+      model !== initialSnapshot.model ||
+      technology !== initialSnapshot.technology ||
+      requirement !== initialSnapshot.requirement ||
+      scope !== initialSnapshot.scope ||
+      criticalAnalysis !== initialSnapshot.criticalAnalysis ||
+      isActive !== initialSnapshot.isActive;
+
+    return fieldsChanged || (!isEditing && pendingPhotos.length > 0);
+  }, [
+    name,
+    manufacturerId,
+    model,
+    technology,
+    requirement,
+    scope,
+    criticalAnalysis,
+    isActive,
+    initialSnapshot,
+    isEditing,
+    pendingPhotos.length,
+  ]);
+
+  const requestLeave = (path: string) => {
+    if (isDirty) {
+      setPendingLeavePath(path);
+      setIsLeaveConfirmOpen(true);
+      return;
+    }
+
+    navigate(path);
+  };
+
+  const confirmLeave = () => {
+    setIsLeaveConfirmOpen(false);
+    if (pendingLeavePath) {
+      navigate(pendingLeavePath);
+    }
+  };
 
   const handlePhotoUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -159,9 +248,10 @@ const CadastrarEquipamento = () => {
         name: name.trim(),
         manufacturerId,
         model: model.trim(),
+        technology: technology.trim(),
         requirement: requirement.trim(),
         scope: scope.trim(),
-        riskAnalysis: riskAnalysis.trim(),
+        criticalAnalysis: criticalAnalysis.trim(),
         isActive,
       };
 
@@ -189,7 +279,7 @@ const CadastrarEquipamento = () => {
     <AdminLayout title={isEditing ? "Editar Equipamento" : "Cadastro de Equipamentos"}>
       <button
         type="button"
-        onClick={() => navigate("/admin/equipamentos")}
+        onClick={() => requestLeave("/admin/equipamentos")}
         className="mb-4 inline-flex items-center gap-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
       >
         <ArrowLeft className="h-4 w-4" />
@@ -272,6 +362,15 @@ const CadastrarEquipamento = () => {
             </div>
 
             <div>
+              <label className="mb-1.5 block text-sm font-medium">Tecnologia</label>
+              <RichTextEditor
+                value={technology}
+                onChange={setTechnology}
+                placeholder="Descreva a distinção de modelos, especificações e características do equipamento."
+              />
+            </div>
+
+            <div>
               <label className="mb-1.5 block text-sm font-medium">Requirement</label>
               <textarea
                 rows={2}
@@ -284,20 +383,22 @@ const CadastrarEquipamento = () => {
             </div>
 
             <div>
-              <label className="mb-1.5 block text-sm font-medium">Descrição / Escopo</label>
+              <label className="mb-1.5 block text-sm font-medium">
+                Descrição / Escopo <span className="font-normal text-muted-foreground">(opcional)</span>
+              </label>
               <RichTextEditor
                 value={scope}
                 onChange={setScope}
-                placeholder="Descreva o escopo com títulos, negrito, listas e observações técnicas."
+                placeholder="Observação opcional com títulos, negrito, listas e detalhes técnicos."
               />
             </div>
 
             <div>
-              <label className="mb-1.5 block text-sm font-medium">Análise de Risco</label>
+              <label className="mb-1.5 block text-sm font-medium">Análise Crítica</label>
               <RichTextEditor
-                value={riskAnalysis}
-                onChange={setRiskAnalysis}
-                placeholder="Descreva a análise de risco do equipamento."
+                value={criticalAnalysis}
+                onChange={setCriticalAnalysis}
+                placeholder="Descreva a análise crítica do equipamento."
               />
             </div>
 
@@ -315,7 +416,7 @@ const CadastrarEquipamento = () => {
           <div className="mt-8 flex items-center justify-end gap-3">
             <button
               type="button"
-              onClick={() => navigate("/admin/equipamentos")}
+              onClick={() => requestLeave("/admin/equipamentos")}
               className="rounded-lg border border-border px-5 py-2.5 text-sm font-medium transition-colors hover:bg-accent"
             >
               Cancelar
@@ -441,6 +542,33 @@ const CadastrarEquipamento = () => {
           </p>
         </div>
       </div>
+
+      <Dialog open={isLeaveConfirmOpen} onOpenChange={setIsLeaveConfirmOpen}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>Descartar alterações?</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            Você tem alterações não salvas neste equipamento. Se sair agora, elas serão perdidas.
+          </p>
+          <DialogFooter className="mt-4">
+            <button
+              type="button"
+              onClick={() => setIsLeaveConfirmOpen(false)}
+              className="rounded-lg border border-border px-5 py-2.5 text-sm font-medium transition-colors hover:bg-accent"
+            >
+              Continuar editando
+            </button>
+            <button
+              type="button"
+              onClick={confirmLeave}
+              className="rounded-lg bg-destructive px-5 py-2.5 text-sm font-semibold text-destructive-foreground transition-opacity hover:opacity-90"
+            >
+              Descartar e sair
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </AdminLayout>
   );
 };

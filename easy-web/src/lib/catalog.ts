@@ -19,9 +19,10 @@ export interface EquipmentDto {
   name: string;
   manufacturerId: string;
   model: string;
+  technology: string;
   requirement: string;
   scope: string;
-  riskAnalysis: string;
+  criticalAnalysis: string;
   isActive: boolean;
   photos?: EquipmentPhotoDto[];
 }
@@ -34,9 +35,10 @@ export interface CreateEquipmentPayload {
   name: string;
   manufacturerId: string;
   model: string;
+  technology: string;
   requirement: string;
   scope: string;
-  riskAnalysis: string;
+  criticalAnalysis: string;
   isActive: boolean;
 }
 

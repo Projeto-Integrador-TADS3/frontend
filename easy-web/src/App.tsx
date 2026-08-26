@@ -5,6 +5,8 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/contexts/AuthContext.tsx";
 import ProtectedRoute from "@/components/ProtectedRoute.tsx";
+import RequireRole from "@/components/RequireRole.tsx";
+import { ROLES } from "@/lib/roles";
 import Index from "./pages/Index.tsx";
 import NovaProposta from "./pages/NovaProposta.tsx";
 import PropostaDetalhes from "./pages/PropostaDetalhes.tsx";
@@ -39,7 +41,9 @@ const App = () => (
               <Route path="/admin/usuarios" element={<Usuarios />} />
               <Route path="/admin/usuarios/novo" element={<CreateAccount />} />
               <Route path="/admin/clientes" element={<Clientes />} />
-              <Route path="/admin/fabricantes" element={<Fabricantes />} />
+              <Route element={<RequireRole roles={[ROLES.Admin, ROLES.Comercial]} />}>
+                <Route path="/admin/fabricantes" element={<Fabricantes />} />
+              </Route>
               <Route path="/admin/servicos" element={<Servicos />} />
               <Route path="/admin/equipamentos" element={<Equipamentos />} />
               <Route path="/admin/equipamentos/novo" element={<CadastrarEquipamento />} />
