@@ -30,7 +30,7 @@ interface EquipmentFormSnapshot {
   technology: string;
   requirement: string;
   scope: string;
-  riskAnalysis: string;
+  criticalAnalysis: string;
   isActive: boolean;
 }
 
@@ -41,7 +41,7 @@ const emptySnapshot: EquipmentFormSnapshot = {
   technology: "",
   requirement: "",
   scope: "",
-  riskAnalysis: "",
+  criticalAnalysis: "",
   isActive: true,
 };
 
@@ -55,7 +55,7 @@ const CadastrarEquipamento = () => {
   const [technology, setTechnology] = useState("");
   const [requirement, setRequirement] = useState("");
   const [scope, setScope] = useState("");
-  const [riskAnalysis, setRiskAnalysis] = useState("");
+  const [criticalAnalysis, setCriticalAnalysis] = useState("");
   const [isActive, setIsActive] = useState(true);
   const [manufacturers, setManufacturers] = useState<ManufacturerDto[]>([]);
   const [photos, setPhotos] = useState<EquipmentPhotoDto[]>([]);
@@ -93,7 +93,7 @@ const CadastrarEquipamento = () => {
           setTechnology(equipment.technology ?? "");
           setRequirement(equipment.requirement);
           setScope(equipment.scope);
-          setRiskAnalysis(equipment.riskAnalysis ?? "");
+          setCriticalAnalysis(equipment.criticalAnalysis ?? "");
           setIsActive(equipment.isActive);
           setPhotos(equipment.photos ?? []);
           setInitialSnapshot({
@@ -103,7 +103,7 @@ const CadastrarEquipamento = () => {
             technology: equipment.technology ?? "",
             requirement: equipment.requirement,
             scope: equipment.scope,
-            riskAnalysis: equipment.riskAnalysis ?? "",
+            criticalAnalysis: equipment.criticalAnalysis ?? "",
             isActive: equipment.isActive,
           });
         } else {
@@ -130,7 +130,7 @@ const CadastrarEquipamento = () => {
   }, [id]);
 
   const canSubmit =
-    name.trim() && manufacturerId && model.trim() && technology.trim() && requirement.trim() && riskAnalysis.trim();
+    name.trim() && manufacturerId && model.trim() && technology.trim() && requirement.trim() && criticalAnalysis.trim();
 
   const isDirty = useMemo(() => {
     const fieldsChanged =
@@ -140,7 +140,7 @@ const CadastrarEquipamento = () => {
       technology !== initialSnapshot.technology ||
       requirement !== initialSnapshot.requirement ||
       scope !== initialSnapshot.scope ||
-      riskAnalysis !== initialSnapshot.riskAnalysis ||
+      criticalAnalysis !== initialSnapshot.criticalAnalysis ||
       isActive !== initialSnapshot.isActive;
 
     return fieldsChanged || (!isEditing && pendingPhotos.length > 0);
@@ -151,7 +151,7 @@ const CadastrarEquipamento = () => {
     technology,
     requirement,
     scope,
-    riskAnalysis,
+    criticalAnalysis,
     isActive,
     initialSnapshot,
     isEditing,
@@ -251,7 +251,7 @@ const CadastrarEquipamento = () => {
         technology: technology.trim(),
         requirement: requirement.trim(),
         scope: scope.trim(),
-        riskAnalysis: riskAnalysis.trim(),
+        criticalAnalysis: criticalAnalysis.trim(),
         isActive,
       };
 
@@ -363,16 +363,11 @@ const CadastrarEquipamento = () => {
 
             <div>
               <label className="mb-1.5 block text-sm font-medium">Tecnologia</label>
-              <input
-                type="text"
+              <RichTextEditor
                 value={technology}
-                onChange={(event) => setTechnology(event.target.value)}
-                placeholder="Ex: Servidores Rack, Storage, Rede"
-                className="w-full rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none transition-colors focus:border-foreground"
+                onChange={setTechnology}
+                placeholder="Descreva a distinção de modelos, especificações e características do equipamento."
               />
-              <p className="mt-1 text-xs text-muted-foreground">
-                Distinção de modelos, especificações e características do equipamento.
-              </p>
             </div>
 
             <div>
@@ -399,11 +394,11 @@ const CadastrarEquipamento = () => {
             </div>
 
             <div>
-              <label className="mb-1.5 block text-sm font-medium">Análise de Risco</label>
+              <label className="mb-1.5 block text-sm font-medium">Análise Crítica</label>
               <RichTextEditor
-                value={riskAnalysis}
-                onChange={setRiskAnalysis}
-                placeholder="Descreva a análise de risco do equipamento."
+                value={criticalAnalysis}
+                onChange={setCriticalAnalysis}
+                placeholder="Descreva a análise crítica do equipamento."
               />
             </div>
 

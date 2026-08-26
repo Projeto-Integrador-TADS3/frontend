@@ -22,7 +22,7 @@ export interface EquipmentDto {
   technology: string;
   requirement: string;
   scope: string;
-  riskAnalysis: string;
+  criticalAnalysis: string;
   isActive: boolean;
   photos?: EquipmentPhotoDto[];
 }
@@ -38,7 +38,7 @@ export interface CreateEquipmentPayload {
   technology: string;
   requirement: string;
   scope: string;
-  riskAnalysis: string;
+  criticalAnalysis: string;
   isActive: boolean;
 }
 

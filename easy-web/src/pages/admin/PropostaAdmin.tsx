@@ -525,12 +525,12 @@ const PropostaAdmin = () => {
                     />
                   </div>
                 )}
-                {dialogEquipment.riskAnalysis && (
+                {dialogEquipment.criticalAnalysis && (
                   <div>
-                    <p className="mb-2 text-sm font-semibold">Análise de Risco</p>
+                    <p className="mb-2 text-sm font-semibold">Análise Crítica</p>
                     <div
                       className="prose prose-sm max-w-none text-sm text-foreground"
-                      dangerouslySetInnerHTML={{ __html: dialogEquipment.riskAnalysis }}
+                      dangerouslySetInnerHTML={{ __html: dialogEquipment.criticalAnalysis }}
                     />
                   </div>
                 )}
