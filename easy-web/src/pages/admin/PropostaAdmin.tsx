@@ -23,15 +23,18 @@ import {
   getManufacturers,
   getProposal,
   getProposals,
+  getProposalStageLabel,
   getProposalStatusClass,
   getProposalStatusLabel,
   getServices,
   getServiceTypeLabel,
   getUserById,
   ManufacturerDto,
+  PROPOSAL_STAGE_LABELS,
   ProposalDto,
   rejectProposal,
   ServiceDto,
+  updateProposalStage,
   UserDto,
 } from "@/lib/catalog";
 import { isEngenheiro } from "@/lib/roles";
@@ -81,6 +84,7 @@ const PropostaAdmin = () => {
   const [search, setSearch] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+  const [isUpdatingStage, setIsUpdatingStage] = useState(false);
   const [deletingProposalId, setDeletingProposalId] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const displayPrice = (value: number) => (isEngenheiro(role) ? "—" : formatCurrency(value));
@@ -241,6 +245,26 @@ const PropostaAdmin = () => {
     }
   };
 
+  const handleStageChange = async (nextStage: string) => {
+    if (!proposal) {
+      return;
+    }
+
+    setIsUpdatingStage(true);
+    setErrorMessage("");
+
+    try {
+      const updated = await updateProposalStage(proposal.id, Number(nextStage));
+      setProposal(updated);
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Não foi possível atualizar o acompanhamento.",
+      );
+    } finally {
+      setIsUpdatingStage(false);
+    }
+  };
+
   const handleDeleteProposal = async (target: ProposalDto, redirectAfterDelete = false) => {
     const confirmed = window.confirm(`Excluir a proposta #${shortId(target.id)}?`);
 
@@ -350,6 +374,27 @@ const PropostaAdmin = () => {
                   Aprovar
                 </button>
               </div>
+            </div>
+
+            <div className="mb-8 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-card p-5">
+              <div>
+                <p className="text-sm font-semibold">Acompanhamento</p>
+                <p className="text-xs text-muted-foreground">
+                  Etapa atual: {getProposalStageLabel(proposal.stage)}
+                </p>
+              </div>
+              <select
+                value={Number(proposal.stage)}
+                disabled={isUpdatingStage}
+                onChange={(event) => handleStageChange(event.target.value)}
+                className="rounded-lg border border-border bg-background px-4 py-2 text-sm outline-none transition-colors focus:border-foreground disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {Object.entries(PROPOSAL_STAGE_LABELS).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div className="flex flex-col gap-8 lg:flex-row">
@@ -602,6 +647,7 @@ const PropostaAdmin = () => {
                 <th className="px-6 py-4">Cliente</th>
                 <th className="px-6 py-4">Valor</th>
                 <th className="px-6 py-4">Status</th>
+                <th className="px-6 py-4">Etapa</th>
                 <th className="px-6 py-4">Emissão</th>
                 <th className="px-6 py-4">Responsável</th>
                 <th className="px-6 py-4">Itens</th>
@@ -611,7 +657,7 @@ const PropostaAdmin = () => {
             <tbody>
               {isLoading && (
                 <tr>
-                  <td className="px-6 py-8 text-center text-muted-foreground" colSpan={8}>
+                  <td className="px-6 py-8 text-center text-muted-foreground" colSpan={9}>
                     Carregando propostas...
                   </td>
                 </tr>
@@ -619,7 +665,7 @@ const PropostaAdmin = () => {
 
               {!isLoading && filteredProposals.length === 0 && (
                 <tr>
-                  <td className="px-6 py-8 text-center text-muted-foreground" colSpan={8}>
+                  <td className="px-6 py-8 text-center text-muted-foreground" colSpan={9}>
                     Nenhuma proposta encontrada.
                   </td>
                 </tr>
@@ -657,6 +703,9 @@ const PropostaAdmin = () => {
                         >
                           {getProposalStatusLabel(item.status)}
                         </span>
+                      </td>
+                      <td className="px-6 py-4 text-muted-foreground">
+                        {getProposalStageLabel(item.stage)}
                       </td>
                       <td className="px-6 py-4 text-muted-foreground">
                         {formatDate(item.createdAt)}

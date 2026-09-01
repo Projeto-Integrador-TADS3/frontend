@@ -194,6 +194,7 @@ export interface ProposalDto {
   clientId: string;
   userId: string;
   status: number | string;
+  stage: number | string;
   totalPrice: number;
   createdAt: string;
   updatedAt?: string | null;
@@ -282,9 +283,21 @@ export const SERVICE_TYPE_LABELS: Record<number, string> = {
   2: "Externo",
 };
 
+export const PROPOSAL_STAGE_LABELS: Record<number, string> = {
+  1: "Em análise",
+  2: "Aguardando cliente",
+  3: "Em execução",
+  4: "Concluída",
+};
+
 export const getProposalStatusLabel = (status: number | string) => {
   const numericStatus = Number(status);
   return PROPOSAL_STATUS_LABELS[numericStatus] ?? String(status);
+};
+
+export const getProposalStageLabel = (stage: number | string) => {
+  const numericStage = Number(stage);
+  return PROPOSAL_STAGE_LABELS[numericStage] ?? String(stage);
 };
 
 export const getServiceTypeLabel = (type: number | string) => {
@@ -642,6 +655,15 @@ export const rejectProposal = async (
 export const deleteProposal = async (id: string): Promise<void> =>
   request<void>(`/api/proposals/${id}`, {
     method: "DELETE",
+  });
+
+export const updateProposalStage = async (
+  id: string,
+  stage: number,
+): Promise<ProposalDto> =>
+  request<ProposalDto>(`/api/proposals/${id}/stage`, {
+    method: "PUT",
+    ...jsonBody({ stage }),
   });
 
 export const getUsers = async (): Promise<UserDto[]> => {
