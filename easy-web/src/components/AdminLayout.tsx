@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
-import { Search, HelpCircle, LayoutDashboard, FileText, Users, Monitor, LogOut, Factory, Wrench, ShieldAlert, History } from "lucide-react";
+import { Search, HelpCircle, LayoutDashboard, FileText, Users, Monitor, LogOut, Factory, Wrench, ShieldAlert, History, FileSpreadsheet } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { isEngenheiro, isAdmin } from "@/lib/roles";
 import {
@@ -29,6 +29,7 @@ const navItems = [
   { label: "Painel Principal", icon: LayoutDashboard, to: "/admin" },
   { label: "Propostas", icon: FileText, to: "/admin/propostas" },
   { label: "Clientes", icon: Users, to: "/admin/clientes" },
+  { label: "Relatório por cliente", icon: FileSpreadsheet, to: "/admin/relatorios/clientes" },
   { label: "Fabricantes", icon: Factory, to: "/admin/fabricantes" },
   { label: "Análises Críticas", icon: ShieldAlert, to: "/admin/analises-criticas" },
   { label: "Serviços", icon: Wrench, to: "/admin/servicos" },

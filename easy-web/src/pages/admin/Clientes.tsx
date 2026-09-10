@@ -16,12 +16,18 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 
-const emptyForm = {
+type ClientForm = {
+  name: string;
+  cnpj: string;
+  address: string;
+  contacts: Array<{ id?: string; name: string; email: string; phone: string; role: string }>;
+};
+
+const emptyForm: ClientForm = {
   name: "",
   cnpj: "",
-  email: "",
-  phone: "",
   address: "",
+  contacts: [{ name: "", email: "", phone: "", role: "Principal" }],
 };
 
 const Clientes = () => {
@@ -61,7 +67,7 @@ const Clientes = () => {
     }
 
     return clients.filter((client) =>
-      [client.name, client.cnpj, client.email, client.phone, client.address]
+      [client.name, client.cnpj, client.email, client.phone, client.address, ...(client.contacts ?? []).flatMap((contact) => [contact.name, contact.email, contact.phone, contact.role])]
         .filter(Boolean)
         .some((value) => value.toLowerCase().includes(term)),
     );
@@ -70,9 +76,9 @@ const Clientes = () => {
   const canSubmit =
     form.name.trim() &&
     form.cnpj.trim() &&
-    form.email.trim() &&
-    form.phone.trim() &&
     form.address.trim() &&
+    form.contacts.length > 0 &&
+    form.contacts.every((contact) => contact.name.trim() && contact.email.trim() && contact.phone.trim()) &&
     !isSubmitting;
 
   const openCreateForm = () => {
@@ -87,9 +93,14 @@ const Clientes = () => {
     setForm({
       name: client.name,
       cnpj: client.cnpj,
-      email: client.email,
-      phone: client.phone,
       address: client.address,
+      contacts: (client.contacts ?? []).map((contact) => ({
+        id: contact.id,
+        name: contact.name,
+        email: contact.email,
+        phone: contact.phone,
+        role: contact.role,
+      })),
     });
     setEditingClientId(client.id);
     setIsFormOpen(true);
@@ -116,12 +127,20 @@ const Clientes = () => {
     setIsSubmitting(true);
 
     try {
+      const contacts = form.contacts.map(({ id, ...contact }) => ({
+        ...(id ? { id } : {}),
+        name: contact.name.trim(),
+        email: contact.email.trim(),
+        phone: contact.phone.trim(),
+        role: contact.role.trim(),
+      }));
       const payload = {
         name: form.name.trim(),
         cnpj: form.cnpj.trim(),
-        email: form.email.trim(),
-        phone: form.phone.trim(),
         address: form.address.trim(),
+        email: contacts[0]?.email ?? "",
+        phone: contacts[0]?.phone ?? "",
+        contacts,
       };
 
       if (editingClientId) {
@@ -207,19 +226,6 @@ const Clientes = () => {
                 className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
               />
               <input
-                type="email"
-                value={form.email}
-                onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))}
-                placeholder="Email"
-                className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
-              />
-              <input
-                value={form.phone}
-                onChange={(event) => setForm((current) => ({ ...current, phone: event.target.value }))}
-                placeholder="Telefone"
-                className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
-              />
-              <input
                 value={form.address}
                 onChange={(event) =>
                   setForm((current) => ({ ...current, address: event.target.value }))
@@ -227,6 +233,86 @@ const Clientes = () => {
                 placeholder="Endereço"
                 className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground md:col-span-2"
               />
+            </div>
+
+            <div className="mt-5 rounded-lg border border-border p-4">
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-semibold">Contatos da empresa</p>
+                  <p className="text-xs text-muted-foreground">Cadastre quantos contatos forem necessários.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setForm((current) => ({
+                    ...current,
+                    contacts: [...current.contacts, { name: "", email: "", phone: "", role: "" }],
+                  }))}
+                  className="inline-flex items-center gap-1 rounded-md border border-border px-3 py-1.5 text-xs font-medium hover:bg-accent"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Contato
+                </button>
+              </div>
+              <div className="space-y-3">
+                {form.contacts.map((contact, index) => (
+                  <div key={contact.id ?? index} className="rounded-md bg-accent/30 p-3">
+                    <div className="mb-2 flex items-center justify-between">
+                      <p className="text-xs font-semibold">Contato {index + 1}</p>
+                      {form.contacts.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => setForm((current) => ({
+                            ...current,
+                            contacts: current.contacts.filter((_, contactIndex) => contactIndex !== index),
+                          }))}
+                          className="rounded-md p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                          aria-label="Remover contato"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+                    <div className="grid gap-2 md:grid-cols-2">
+                      <input
+                        value={contact.name}
+                        onChange={(event) => setForm((current) => ({
+                          ...current,
+                          contacts: current.contacts.map((item, contactIndex) => contactIndex === index ? { ...item, name: event.target.value } : item),
+                        }))}
+                        placeholder="Nome"
+                        className="rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-foreground"
+                      />
+                      <input
+                        value={contact.role}
+                        onChange={(event) => setForm((current) => ({
+                          ...current,
+                          contacts: current.contacts.map((item, contactIndex) => contactIndex === index ? { ...item, role: event.target.value } : item),
+                        }))}
+                        placeholder="Cargo"
+                        className="rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-foreground"
+                      />
+                      <input
+                        type="email"
+                        value={contact.email}
+                        onChange={(event) => setForm((current) => ({
+                          ...current,
+                          contacts: current.contacts.map((item, contactIndex) => contactIndex === index ? { ...item, email: event.target.value } : item),
+                        }))}
+                        placeholder="E-mail"
+                        className="rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-foreground"
+                      />
+                      <input
+                        value={contact.phone}
+                        onChange={(event) => setForm((current) => ({
+                          ...current,
+                          contacts: current.contacts.map((item, contactIndex) => contactIndex === index ? { ...item, phone: event.target.value } : item),
+                        }))}
+                        placeholder="Telefone"
+                        className="rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-foreground"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
 
             <DialogFooter className="mt-6">
@@ -282,6 +368,7 @@ const Clientes = () => {
                 <th className="px-6 py-4">CNPJ</th>
                 <th className="px-6 py-4">Email</th>
                 <th className="px-6 py-4">Telefone</th>
+                <th className="px-6 py-4">Contatos</th>
                 <th className="px-6 py-4">Endereço</th>
                 <th className="px-6 py-4">Ações</th>
               </tr>
@@ -289,7 +376,7 @@ const Clientes = () => {
             <tbody>
               {isLoading && (
                 <tr>
-                  <td className="px-6 py-8 text-center text-muted-foreground" colSpan={6}>
+                  <td className="px-6 py-8 text-center text-muted-foreground" colSpan={7}>
                     Carregando clientes...
                   </td>
                 </tr>
@@ -297,7 +384,7 @@ const Clientes = () => {
 
               {!isLoading && filteredClients.length === 0 && (
                 <tr>
-                  <td className="px-6 py-8 text-center text-muted-foreground" colSpan={6}>
+                  <td className="px-6 py-8 text-center text-muted-foreground" colSpan={7}>
                     Nenhum cliente encontrado.
                   </td>
                 </tr>
@@ -315,6 +402,7 @@ const Clientes = () => {
                     </td>
                     <td className="px-6 py-4 text-muted-foreground">{client.email}</td>
                     <td className="px-6 py-4 text-muted-foreground">{client.phone}</td>
+                    <td className="px-6 py-4 text-muted-foreground">{client.contacts?.length ?? 0}</td>
                     <td className="px-6 py-4 text-muted-foreground">{client.address}</td>
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-2">

@@ -118,8 +118,22 @@ export interface ServiceDto {
   equipmentId: string;
   description: string;
   price: number;
+  basePrice: number;
+  financialPrice: number;
+  commercialPrice: number;
+  commercialWeight: number;
   deadlineDays: number;
   type: number | string;
+  roleHours: ServiceRoleHourDto[];
+}
+
+export interface ServiceRoleHourDto {
+  id?: string;
+  serviceId?: string;
+  role: string;
+  hours: number;
+  hourlyRate: number;
+  basePrice?: number;
 }
 
 export interface ClientDto {
@@ -129,6 +143,16 @@ export interface ClientDto {
   email: string;
   phone: string;
   address: string;
+  contacts: ContactDto[];
+}
+
+export interface ContactDto {
+  id: string;
+  companyId: string;
+  name: string;
+  email: string;
+  phone: string;
+  role: string;
 }
 
 export interface UserDto {
@@ -150,15 +174,25 @@ export interface CreateServicePayload {
   equipmentId: string;
   description: string;
   price: number;
+  financialPrice?: number;
+  commercialPrice?: number;
+  commercialWeight?: number;
   deadlineDays: number;
   type: number;
+  roleHours?: ServiceRoleHourPayload[];
 }
+
+export type ServiceRoleHourPayload = Omit<ServiceRoleHourDto, "id" | "serviceId" | "basePrice">;
 
 export interface UpdateServicePayload {
   description: string;
   price: number;
+  financialPrice?: number;
+  commercialPrice?: number;
+  commercialWeight?: number;
   deadlineDays: number;
   type: number;
+  roleHours?: ServiceRoleHourPayload[];
 }
 
 export interface CreateClientPayload {
@@ -167,7 +201,10 @@ export interface CreateClientPayload {
   email: string;
   phone: string;
   address: string;
+  contacts?: ContactPayload[];
 }
+
+export type ContactPayload = Omit<ContactDto, "id" | "companyId">;
 
 export type UpdateClientPayload = CreateClientPayload;
 
@@ -187,17 +224,23 @@ export type UpdateCriticalAnalysisPayload = CreateCriticalAnalysisPayload;
 export interface ProposalServiceDto {
   serviceId: string;
   priceAtTime: number;
+  basePriceAtTime?: number;
+  financialPriceAtTime?: number;
+  commercialPriceAtTime?: number;
+  commercialWeightAtTime?: number;
 }
 
 export interface ProposalDto {
   id: string;
   clientId: string;
+  code: string;
   userId: string;
   status: number | string;
   stage: number | string;
   totalPrice: number;
   createdAt: string;
   updatedAt?: string | null;
+  approvedAt?: string | null;
   items: ProposalServiceDto[];
 }
 
@@ -250,6 +293,7 @@ export interface DashboardRecentProposalDto {
   totalPrice: number;
   createdAt: string;
   itemsCount: number;
+  code: string;
 }
 
 export interface DashboardSummaryDto {
@@ -261,15 +305,26 @@ export interface DashboardSummaryDto {
   approvedRevenue: number;
   averageTicket: number;
   totalClients: number;
-  totalEquipments: number;
-  activeEquipments: number;
   totalServices: number;
   internalServices: number;
-  externalServices: number;
   statusBreakdown: DashboardStatusItemDto[];
   monthlyRevenue: DashboardMonthItemDto[];
   equipmentsByManufacturer: DashboardManufacturerItemDto[];
   recentProposals: DashboardRecentProposalDto[];
+}
+
+export interface ClientReportDto {
+  clientId: string;
+  clientName: string;
+  cnpj: string;
+  totalSpent: number;
+  averageTimeDays: number;
+  totalProposals: number;
+  sentProposals: number;
+  approvedProposals: number;
+  rejectedProposals: number;
+  approvalRate: number;
+  lastProposalAt?: string | null;
 }
 
 export const PROPOSAL_STATUS_LABELS: Record<number, string> = {
@@ -389,7 +444,9 @@ export const getHealthCheck = async (): Promise<HealthCheckDto> =>
 export const getSystemStatus = async (): Promise<SystemStatusDto> =>
   publicRequest<SystemStatusDto>("/api/health/status");
 
-export const getDashboardSummary = async (): Promise<DashboardSummaryDto> => {
+export const getDashboardSummary = async (
+  params: { month?: number; year?: number } = {},
+): Promise<DashboardSummaryDto> => {
   const payload = await request<DashboardSummaryDto & {
     statusBreakdown?: DashboardStatusItemDto[] | { $values?: DashboardStatusItemDto[] };
     monthlyRevenue?: DashboardMonthItemDto[] | { $values?: DashboardMonthItemDto[] };
@@ -397,7 +454,7 @@ export const getDashboardSummary = async (): Promise<DashboardSummaryDto> => {
       | DashboardManufacturerItemDto[]
       | { $values?: DashboardManufacturerItemDto[] };
     recentProposals?: DashboardRecentProposalDto[] | { $values?: DashboardRecentProposalDto[] };
-  }>("/api/dashboard/summary");
+  }>(`/api/dashboard/summary${buildQuery(params)}`);
 
   return {
     ...payload,
@@ -406,6 +463,17 @@ export const getDashboardSummary = async (): Promise<DashboardSummaryDto> => {
     equipmentsByManufacturer: unwrapCollection(payload.equipmentsByManufacturer ?? []),
     recentProposals: unwrapCollection(payload.recentProposals ?? []),
   };
+};
+
+export const getClientReports = async (params: {
+  clientId?: string;
+  from?: string;
+  to?: string;
+} = {}): Promise<ClientReportDto[]> => {
+  const payload = await request<ClientReportDto[] | { $values?: ClientReportDto[] }>(
+    `/api/reports/clients${buildQuery(params)}`,
+  );
+  return unwrapCollection(payload);
 };
 
 export const getClients = async (): Promise<ClientDto[]> => {

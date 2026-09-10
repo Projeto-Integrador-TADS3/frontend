@@ -7,8 +7,6 @@ import {
   Banknote,
   CalendarDays,
   FileText,
-  Monitor,
-  PackageCheck,
   TrendingUp,
   Users,
 } from "lucide-react";
@@ -30,11 +28,9 @@ import {
 import {
   ClientDto,
   DashboardSummaryDto,
-  EquipmentDto,
   formatCurrency,
   getClients,
   getDashboardSummary,
-  getEquipments,
   getHealthCheck,
   getProposalStatusClass,
   getProposalStatusLabel,
@@ -75,7 +71,6 @@ const Dashboard = () => {
   const role = session?.user.role;
   const [proposals, setProposals] = useState<ProposalDto[]>([]);
   const [clients, setClients] = useState<ClientDto[]>([]);
-  const [equipments, setEquipments] = useState<EquipmentDto[]>([]);
   const [services, setServices] = useState<ServiceDto[]>([]);
   const [usersById, setUsersById] = useState<Record<string, UserDto>>({});
   const [dashboardSummary, setDashboardSummary] = useState<DashboardSummaryDto | null>(null);
@@ -83,24 +78,28 @@ const Dashboard = () => {
   const [healthStatus, setHealthStatus] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
+  const [selectedMonth, setSelectedMonth] = useState("");
+  const [selectedYear, setSelectedYear] = useState("");
   const displayPrice = (value: number) => (isEngenheiro(role) ? "—" : formatCurrency(value));
 
   useEffect(() => {
     let isMounted = true;
+    setIsLoading(true);
 
     Promise.all([
       getProposals(),
       getClients(),
-      getEquipments({ includeInactive: true }),
       getServices(),
-      getDashboardSummary().catch(() => null),
+      getDashboardSummary({
+        month: selectedMonth ? Number(selectedMonth) : undefined,
+        year: selectedYear ? Number(selectedYear) : undefined,
+      }).catch(() => null),
       getHealthCheck().catch(() => null),
       getSystemStatus().catch(() => null),
     ])
       .then(async ([
         proposalItems,
         clientItems,
-        equipmentItems,
         serviceItems,
         summary,
         health,
@@ -117,7 +116,6 @@ const Dashboard = () => {
 
         setProposals(proposalItems);
         setClients(clientItems);
-        setEquipments(equipmentItems);
         setServices(serviceItems);
         setDashboardSummary(summary);
         setHealthStatus(health?.status ?? "");
@@ -147,7 +145,7 @@ const Dashboard = () => {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [selectedMonth, selectedYear]);
 
   const clientById = useMemo(
     () => new Map(clients.map((client) => [client.id, client])),
@@ -155,7 +153,6 @@ const Dashboard = () => {
   );
 
   const totalRevenue = proposals.reduce((sum, proposal) => sum + proposal.totalPrice, 0);
-  const activeEquipments = equipments.filter((equipment) => equipment.isActive).length;
   const issued = proposals.filter((proposal) => Number(proposal.status) === 1).length;
   const approved = proposals.filter((proposal) => Number(proposal.status) === 2).length;
   const rejected = proposals.filter((proposal) => Number(proposal.status) === 3).length;
@@ -164,7 +161,6 @@ const Dashboard = () => {
     .reduce((sum, proposal) => sum + proposal.totalPrice, 0);
   const averageTicket = proposals.length ? totalRevenue / proposals.length : 0;
   const internalServices = services.filter((service) => Number(service.type) === 1).length;
-  const externalServices = services.filter((service) => Number(service.type) === 2).length;
   const maxStatusCount = Math.max(issued, approved, rejected, 1);
   const recentProposals = dashboardSummary?.recentProposals ?? [];
   const statusChartData =
@@ -181,7 +177,7 @@ const Dashboard = () => {
   const monthlyRevenueData = dashboardSummary?.monthlyRevenue ?? [];
   const manufacturerData = dashboardSummary?.equipmentsByManufacturer ?? [];
   const proposalRows =
-    recentProposals.length > 0
+    dashboardSummary
       ? recentProposals.map((proposal) => ({
           id: proposal.id,
           clientName: proposal.clientName || `Cliente ${shortId(proposal.clientId)}`,
@@ -189,8 +185,10 @@ const Dashboard = () => {
           totalPrice: proposal.totalPrice,
           status: proposal.status,
           itemsCount: proposal.itemsCount,
+          code: proposal.code,
         }))
-      : proposals.slice(0, 8).map((proposal) => {
+      : proposals.length > 0
+      ? proposals.slice(0, 8).map((proposal) => {
           const client = clientById.get(proposal.clientId);
           const user = usersById[proposal.userId];
 
@@ -201,8 +199,10 @@ const Dashboard = () => {
             totalPrice: proposal.totalPrice,
             status: proposal.status,
             itemsCount: getProposalItems(proposal).length,
+            code: proposal.code,
           };
-        });
+        })
+      : [];
   const conversionRate = dashboardSummary?.totalProposals
     ? Math.round((dashboardSummary.approvedProposals / dashboardSummary.totalProposals) * 100)
     : proposals.length
@@ -238,22 +238,6 @@ const Dashboard = () => {
       icon: Users,
       color: "bg-violet-50 text-violet-600",
     },
-    {
-      label: "Equipamentos ativos",
-      value: `${dashboardSummary?.activeEquipments ?? activeEquipments}/${
-        dashboardSummary?.totalEquipments ?? equipments.length
-      }`,
-      hint: `${dashboardSummary?.totalServices ?? services.length} serviços cadastrados`,
-      icon: Monitor,
-      color: "bg-cyan-50 text-cyan-600",
-    },
-    {
-      label: "Serviços externos",
-      value: String(dashboardSummary?.externalServices ?? externalServices),
-      hint: `${dashboardSummary?.internalServices ?? internalServices} internos disponíveis`,
-      icon: PackageCheck,
-      color: "bg-slate-100 text-slate-700",
-    },
   ];
 
   const statusSummary = [
@@ -271,6 +255,37 @@ const Dashboard = () => {
             Dados operacionais carregados diretamente da API.
           </p>
         </div>
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card p-2">
+          <label className="text-xs font-medium text-muted-foreground" htmlFor="dashboard-year">
+            Ano
+          </label>
+          <select
+            id="dashboard-year"
+            value={selectedYear}
+            onChange={(event) => setSelectedYear(event.target.value)}
+            className="rounded-md border border-border bg-background px-2 py-1.5 text-sm outline-none"
+          >
+            <option value="">Todos</option>
+            {Array.from({ length: 6 }, (_, index) => new Date().getFullYear() - index).map((year) => (
+              <option key={year} value={year}>{year}</option>
+            ))}
+          </select>
+          <label className="text-xs font-medium text-muted-foreground" htmlFor="dashboard-month">
+            Mês
+          </label>
+          <select
+            id="dashboard-month"
+            value={selectedMonth}
+            onChange={(event) => setSelectedMonth(event.target.value)}
+            disabled={!selectedYear}
+            className="rounded-md border border-border bg-background px-2 py-1.5 text-sm outline-none"
+          >
+            <option value="">Todos</option>
+            {Array.from({ length: 12 }, (_, index) => index + 1).map((month) => (
+              <option key={month} value={month}>{String(month).padStart(2, "0")}</option>
+            ))}
+          </select>
+        </div>
         {!isEngenheiro(role) && (
           <button
             onClick={() => navigate("/propostas")}
@@ -287,7 +302,7 @@ const Dashboard = () => {
         </p>
       )}
 
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-6">
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {metrics.map((metric) => (
           <div key={metric.label} className="rounded-xl border border-border bg-card p-5">
             <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${metric.color}`}>
@@ -440,7 +455,7 @@ const Dashboard = () => {
 
         <div className="rounded-xl border border-border bg-card p-6">
           <h3 className="font-heading text-base font-semibold">Carteira de Serviços</h3>
-          <div className="mt-5 grid gap-3 sm:grid-cols-3">
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
             {[
               {
                 label: "Total",
@@ -452,11 +467,6 @@ const Dashboard = () => {
                 value: dashboardSummary?.internalServices ?? internalServices,
                 detail: "Execução interna",
               },
-              {
-                label: "Externos",
-                value: dashboardSummary?.externalServices ?? externalServices,
-                detail: "Atendimento externo",
-              },
             ].map((item) => (
               <div key={item.label} className="rounded-lg border border-border bg-background p-4">
                 <p className="text-xs text-muted-foreground">{item.label}</p>
@@ -464,35 +474,6 @@ const Dashboard = () => {
                 <p className="mt-1 text-[11px] text-muted-foreground">{item.detail}</p>
               </div>
             ))}
-          </div>
-          <div className="mt-5 rounded-lg bg-accent/40 p-4">
-            <div className="mb-2 flex items-center justify-between text-sm">
-              <span className="font-medium">Cobertura ativa do catálogo</span>
-              <span className="text-muted-foreground">
-                {dashboardSummary?.totalEquipments || equipments.length
-                  ? Math.round(
-                      ((dashboardSummary?.activeEquipments ?? activeEquipments) /
-                        (dashboardSummary?.totalEquipments ?? equipments.length)) *
-                        100,
-                    )
-                  : 0}
-                %
-              </span>
-            </div>
-            <div className="h-2 rounded-full bg-background">
-              <div
-                className="h-2 rounded-full bg-emerald-500"
-                style={{
-                  width: `${
-                    dashboardSummary?.totalEquipments || equipments.length
-                      ? ((dashboardSummary?.activeEquipments ?? activeEquipments) /
-                          (dashboardSummary?.totalEquipments ?? equipments.length)) *
-                        100
-                      : 0
-                  }%`,
-                }}
-              />
-            </div>
           </div>
         </div>
       </div>
@@ -512,6 +493,7 @@ const Dashboard = () => {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <th className="pb-3 pr-4">Código</th>
                 <th className="pb-3 pr-4">Cliente</th>
                 <th className="pb-3 pr-4">Valor</th>
                 <th className="pb-3 pr-4">Status</th>
@@ -522,7 +504,7 @@ const Dashboard = () => {
             <tbody>
               {isLoading && (
                 <tr>
-                  <td className="py-8 text-center text-muted-foreground" colSpan={5}>
+                  <td className="py-8 text-center text-muted-foreground" colSpan={6}>
                     Carregando propostas...
                   </td>
                 </tr>
@@ -530,7 +512,7 @@ const Dashboard = () => {
 
               {!isLoading && proposalRows.length === 0 && (
                 <tr>
-                  <td className="py-8 text-center text-muted-foreground" colSpan={5}>
+                  <td className="py-8 text-center text-muted-foreground" colSpan={6}>
                     Nenhuma proposta encontrada.
                   </td>
                 </tr>
@@ -544,6 +526,9 @@ const Dashboard = () => {
                       onClick={() => navigate(`/admin/propostas/${proposal.id}`)}
                       className="cursor-pointer border-b border-border last:border-0 transition-colors hover:bg-accent/30"
                     >
+                      <td className="py-3.5 pr-4 font-mono text-xs text-muted-foreground">
+                        {proposal.code || `#${shortId(proposal.id)}`}
+                      </td>
                       <td className="py-3.5 pr-4">
                         <div className="flex items-center gap-2.5">
                           <div className="flex h-8 w-8 items-center justify-center rounded-full bg-accent text-xs font-semibold">

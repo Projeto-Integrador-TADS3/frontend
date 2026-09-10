@@ -322,7 +322,7 @@ const PropostaAdmin = () => {
             <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
               <div>
                 <h1 className="font-heading text-2xl font-bold tracking-tight">
-                  Proposta #{shortId(proposal.id)}
+                  Proposta {proposal.code || `#${shortId(proposal.id)}`}
                 </h1>
                 <p className="mt-1 text-sm text-muted-foreground">
                   Emitida em {formatDate(proposal.createdAt)} - Responsável:{" "}
@@ -684,7 +684,7 @@ const PropostaAdmin = () => {
                       className="cursor-pointer border-b border-border last:border-0 transition-colors hover:bg-accent/30"
                     >
                       <td className="px-6 py-4 font-mono text-xs text-muted-foreground">
-                        #{shortId(item.id)}
+                        {item.code || `#${shortId(item.id)}`}
                       </td>
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-2.5">

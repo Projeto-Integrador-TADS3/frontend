@@ -8,6 +8,7 @@ import {
   EquipmentDto,
   CreateServicePayload,
   UpdateServicePayload,
+  ServiceRoleHourPayload,
   getServices,
   createService,
   updateService,
@@ -29,12 +30,28 @@ import { canManagePricing, isEngenheiro } from "@/lib/roles";
 const SERVICE_TYPE_EXTERNO = "2";
 const SERVICE_TYPE_INTERNO = "1";
 
-const emptyForm = {
+type ServiceForm = {
+  equipmentId: string;
+  description: string;
+  price: string;
+  financialPrice: string;
+  commercialPrice: string;
+  commercialWeight: string;
+  deadlineDays: string;
+  type: string;
+  roleHours: Array<{ role: string; hours: string; hourlyRate: string }>;
+};
+
+const emptyForm: ServiceForm = {
   equipmentId: "",
   description: "",
   price: "",
+  financialPrice: "",
+  commercialPrice: "",
+  commercialWeight: "100",
   deadlineDays: "",
   type: SERVICE_TYPE_INTERNO,
+  roleHours: [],
 };
 
 const Servicos = () => {
@@ -98,18 +115,24 @@ const Servicos = () => {
     });
   }, [services, search, filterEquipmentId, filterType]);
 
+  const hasPricing =
+    form.price !== "" || (form.financialPrice !== "" && form.commercialPrice !== "");
   const canSubmit =
     (editingServiceId ? true : !!form.equipmentId) &&
     form.description.trim() &&
-    form.price !== "" &&
+    hasPricing &&
     form.deadlineDays !== "" &&
     form.type &&
     !isSubmitting;
 
   const openCreateForm = () => {
-    setForm(
-      canPrice ? emptyForm : { ...emptyForm, type: SERVICE_TYPE_EXTERNO, price: "0" },
-    );
+    setForm(canPrice ? emptyForm : {
+      ...emptyForm,
+      type: SERVICE_TYPE_EXTERNO,
+      price: "0",
+      financialPrice: "0",
+      commercialPrice: "0",
+    });
     setEditingServiceId(null);
     setIsFormOpen(true);
     setMessage("");
@@ -121,8 +144,16 @@ const Servicos = () => {
       equipmentId: service.equipmentId,
       description: service.description,
       price: String(service.price),
+      financialPrice: String(service.financialPrice ?? service.price),
+      commercialPrice: String(service.commercialPrice ?? service.price),
+      commercialWeight: String(service.commercialWeight ?? 100),
       deadlineDays: String(service.deadlineDays),
       type: String(Number(service.type)),
+      roleHours: (service.roleHours ?? []).map((item) => ({
+        role: item.role,
+        hours: String(item.hours),
+        hourlyRate: String(item.hourlyRate),
+      })),
     });
     setEditingServiceId(service.id);
     setIsFormOpen(true);
@@ -153,8 +184,20 @@ const Servicos = () => {
         const payload: UpdateServicePayload = {
           description: form.description.trim(),
           price: Number(form.price),
+          financialPrice: form.financialPrice === "" ? undefined : Number(form.financialPrice),
+          commercialPrice: form.commercialPrice === "" ? undefined : Number(form.commercialPrice),
+          commercialWeight: form.commercialWeight === "" ? undefined : Number(form.commercialWeight),
           deadlineDays: Number(form.deadlineDays),
           type: Number(form.type),
+          roleHours: canPrice
+            ? form.roleHours
+              .filter((item) => item.role.trim() && item.hours !== "" && item.hourlyRate !== "")
+              .map((item): ServiceRoleHourPayload => ({
+                role: item.role.trim(),
+                hours: Number(item.hours),
+                hourlyRate: Number(item.hourlyRate),
+              }))
+            : undefined,
         };
         const updated = await updateService(editingServiceId, payload);
         setServices((current) =>
@@ -166,8 +209,20 @@ const Servicos = () => {
           equipmentId: form.equipmentId,
           description: form.description.trim(),
           price: Number(form.price),
+          financialPrice: form.financialPrice === "" ? undefined : Number(form.financialPrice),
+          commercialPrice: form.commercialPrice === "" ? undefined : Number(form.commercialPrice),
+          commercialWeight: form.commercialWeight === "" ? undefined : Number(form.commercialWeight),
           deadlineDays: Number(form.deadlineDays),
           type: Number(form.type),
+          roleHours: canPrice
+            ? form.roleHours
+              .filter((item) => item.role.trim() && item.hours !== "" && item.hourlyRate !== "")
+              .map((item): ServiceRoleHourPayload => ({
+                role: item.role.trim(),
+                hours: Number(item.hours),
+                hourlyRate: Number(item.hourlyRate),
+              }))
+            : undefined,
         };
         const created = await createService(payload);
         setServices((current) => [created, ...current]);
@@ -288,6 +343,50 @@ const Servicos = () => {
               </div>
 
               <div className="flex flex-col gap-1">
+                <label className="text-xs font-medium text-muted-foreground">Preço financeiro (R$)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={form.financialPrice}
+                  onChange={(event) => setForm((current) => ({ ...current, financialPrice: event.target.value }))}
+                  disabled={!canPrice}
+                  placeholder="0,00"
+                  className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label className="text-xs font-medium text-muted-foreground">Preço comercial (R$)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={form.commercialPrice}
+                  onChange={(event) => setForm((current) => ({ ...current, commercialPrice: event.target.value }))}
+                  disabled={!canPrice}
+                  placeholder="0,00"
+                  className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label className="text-xs font-medium text-muted-foreground">Peso comercial (%)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  max="100"
+                  value={form.commercialWeight}
+                  onChange={(event) => setForm((current) => ({ ...current, commercialWeight: event.target.value }))}
+                  disabled={!canPrice}
+                  placeholder="100"
+                  className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                />
+                <p className="text-[11px] text-muted-foreground">Final = financeiro × (1 − peso/100) + comercial × peso/100.</p>
+              </div>
+
+              <div className="flex flex-col gap-1">
                 <label className="text-xs font-medium text-muted-foreground">Prazo (dias)</label>
                 <input
                   type="number"
@@ -314,6 +413,80 @@ const Servicos = () => {
                   <option value={SERVICE_TYPE_INTERNO}>Interno</option>
                   <option value={SERVICE_TYPE_EXTERNO}>Externo</option>
                 </select>
+              </div>
+            </div>
+
+            <div className="mt-5 rounded-lg border border-border p-4">
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-semibold">Horas por cargo</p>
+                  <p className="text-xs text-muted-foreground">O preço-base é calculado por horas × valor/hora.</p>
+                </div>
+                <button
+                  type="button"
+                  disabled={!canPrice}
+                  onClick={() => setForm((current) => ({
+                    ...current,
+                    roleHours: [...current.roleHours, { role: "", hours: "", hourlyRate: "" }],
+                  }))}
+                  className="inline-flex items-center gap-1 rounded-md border border-border px-3 py-1.5 text-xs font-medium hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Cargo
+                </button>
+              </div>
+              <div className="space-y-2">
+                {form.roleHours.map((item, index) => (
+                  <div key={`${index}-${item.role}`} className="grid gap-2 sm:grid-cols-[1fr_0.6fr_0.8fr_auto]">
+                    <input
+                      value={item.role}
+                      disabled={!canPrice}
+                      onChange={(event) => setForm((current) => ({
+                        ...current,
+                        roleHours: current.roleHours.map((row, rowIndex) => rowIndex === index ? { ...row, role: event.target.value } : row),
+                      }))}
+                      placeholder="Cargo (ex.: Engenheiro)"
+                      className="rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                    />
+                    <input
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      value={item.hours}
+                      disabled={!canPrice}
+                      onChange={(event) => setForm((current) => ({
+                        ...current,
+                        roleHours: current.roleHours.map((row, rowIndex) => rowIndex === index ? { ...row, hours: event.target.value } : row),
+                      }))}
+                      placeholder="Horas"
+                      className="rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                    />
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={item.hourlyRate}
+                      disabled={!canPrice}
+                      onChange={(event) => setForm((current) => ({
+                        ...current,
+                        roleHours: current.roleHours.map((row, rowIndex) => rowIndex === index ? { ...row, hourlyRate: event.target.value } : row),
+                      }))}
+                      placeholder="R$/hora"
+                      className="rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                    />
+                    <button
+                      type="button"
+                      disabled={!canPrice}
+                      onClick={() => setForm((current) => ({ ...current, roleHours: current.roleHours.filter((_, rowIndex) => rowIndex !== index) }))}
+                      className="rounded-md p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:cursor-not-allowed disabled:opacity-50"
+                      aria-label="Remover cargo"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                ))}
+                {form.roleHours.length === 0 && (
+                  <p className="text-xs text-muted-foreground">Nenhuma composição cadastrada.</p>
+                )}
               </div>
             </div>
 
@@ -393,7 +566,9 @@ const Servicos = () => {
               <tr className="border-b border-border text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 <th className="px-6 py-4">Descrição</th>
                 <th className="px-6 py-4">Equipamento</th>
-                <th className="px-6 py-4">Preço</th>
+                <th className="px-6 py-4">Preço final</th>
+                <th className="px-6 py-4">Preço-base</th>
+                <th className="px-6 py-4">Horas</th>
                 <th className="px-6 py-4">Prazo</th>
                 <th className="px-6 py-4">Tipo</th>
                 <th className="px-6 py-4">Ações</th>
@@ -402,7 +577,7 @@ const Servicos = () => {
             <tbody>
               {isLoading && (
                 <tr>
-                  <td className="px-6 py-8 text-center text-muted-foreground" colSpan={6}>
+                  <td className="px-6 py-8 text-center text-muted-foreground" colSpan={8}>
                     Carregando serviços...
                   </td>
                 </tr>
@@ -410,7 +585,7 @@ const Servicos = () => {
 
               {!isLoading && filteredServices.length === 0 && (
                 <tr>
-                  <td className="px-6 py-8 text-center text-muted-foreground" colSpan={6}>
+                  <td className="px-6 py-8 text-center text-muted-foreground" colSpan={8}>
                     Nenhum serviço encontrado.
                   </td>
                 </tr>
@@ -428,6 +603,12 @@ const Servicos = () => {
                     </td>
                     <td className="px-6 py-4 text-muted-foreground">
                       {isEngenheiro(role) ? "—" : formatCurrency(service.price)}
+                    </td>
+                    <td className="px-6 py-4 text-muted-foreground">
+                      {isEngenheiro(role) ? "—" : formatCurrency(service.basePrice)}
+                    </td>
+                    <td className="px-6 py-4 text-muted-foreground">
+                      {(service.roleHours ?? []).reduce((sum, item) => sum + item.hours, 0)}h
                     </td>
                     <td className="px-6 py-4 text-muted-foreground">
                       {service.deadlineDays} dias

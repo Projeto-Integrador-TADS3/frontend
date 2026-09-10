@@ -22,6 +22,7 @@ import Fabricantes from "./pages/admin/Fabricantes.tsx";
 import Servicos from "./pages/admin/Servicos.tsx";
 import AnalisesCriticas from "./pages/admin/AnalisesCriticas.tsx";
 import Historico from "./pages/admin/Historico.tsx";
+import RelatorioClientes from "./pages/admin/RelatorioClientes.tsx";
 
 const queryClient = new QueryClient();
 
@@ -43,6 +44,7 @@ const App = () => (
               <Route path="/admin/usuarios" element={<Usuarios />} />
               <Route path="/admin/usuarios/novo" element={<CreateAccount />} />
               <Route path="/admin/clientes" element={<Clientes />} />
+              <Route path="/admin/relatorios/clientes" element={<RelatorioClientes />} />
               <Route element={<RequireRole roles={[ROLES.Admin, ROLES.Comercial]} />}>
                 <Route path="/admin/fabricantes" element={<Fabricantes />} />
               </Route>
