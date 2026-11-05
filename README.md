@@ -1,171 +1,143 @@
-# frontend-web
+# EASY — Front-end Web
 
-Front-end web da aplicacao **Easy Web**, construido com React, TypeScript, Vite, Tailwind CSS e shadcn/ui. O app consome a API do backend por rotas REST em `/api/*`, usando o proxy do Vite para `http://localhost:5000` durante o desenvolvimento.
+Aplicação web do **EASY**, sistema de gestão comercial e técnica de propostas para laboratórios de calibração e ensaios. Reúne o cadastro técnico (equipamentos, serviços e análises críticas), a gestão de clientes, a montagem e o acompanhamento de propostas e painéis gerenciais dedicados a cada perfil de usuário.
 
-## Stack
+O código da aplicação fica em `easy-web/`.
 
-- React 18 + TypeScript
-- Vite
-- React Router DOM
-- TanStack React Query
-- Tailwind CSS + shadcn/ui + Radix UI
-- Lucide React
-- Recharts
-- Vitest
-- Playwright
-- ESLint
+## Sumário
 
-## Estrutura
+- [Tecnologias](#tecnologias)
+- [Como executar](#como-executar)
+- [Variáveis de ambiente](#variáveis-de-ambiente)
+- [Scripts](#scripts)
+- [Perfis de acesso](#perfis-de-acesso)
+- [Rotas](#rotas)
+- [Integração com a API](#integração-com-a-api)
+- [Estrutura do projeto](#estrutura-do-projeto)
+- [Deploy](#deploy)
+- [Limitações conhecidas](#limitações-conhecidas)
 
-```text
-easy-web/
-|-- src/
-|   |-- assets/                  # Imagens e recursos estaticos
-|   |-- components/
-|   |   |-- ui/                  # Componentes shadcn/ui
-|   |   |-- AdminLayout.tsx      # Layout do painel admin
-|   |   |-- AppHeader.tsx        # Header da area logada
-|   |   |-- NavLink.tsx          # NavLink com classes ativas
-|   |   `-- ProtectedRoute.tsx   # Guarda de rotas autenticadas
-|   |-- contexts/
-|   |   `-- AuthContext.tsx      # Sessao, login e logout
-|   |-- hooks/                   # Hooks compartilhados
-|   |-- lib/
-|   |   |-- auth.ts              # Login, refresh token e authFetch
-|   |   |-- catalog.ts           # Cliente REST para backend
-|   |   `-- utils.ts             # Utilitarios
-|   |-- pages/
-|   |   |-- admin/               # Telas administrativas
-|   |   |-- Index.tsx            # Login
-|   |   |-- CriarConta.tsx       # Cadastro de usuario
-|   |   |-- NovaProposta.tsx     # Criacao de proposta
-|   |   |-- PropostaDetalhes.tsx # Detalhe de proposta
-|   |   `-- NotFound.tsx         # 404
-|   |-- App.tsx                  # Providers e rotas
-|   |-- main.tsx                 # Entry point
-|   `-- index.css                # Tailwind e estilos globais
-|-- components.json
-|-- tailwind.config.ts
-|-- vite.config.ts
-|-- package.json
-`-- eslint.config.js
-```
+## Tecnologias
 
-## Rotas
-
-### Autenticacao
-
-| Rota | Pagina | Descricao |
-| --- | --- | --- |
-| `/` | `Index.tsx` | Login por email/senha ou CPF/senha. Salva sessao e usa refresh token. |
-| `/criar-conta` | Redireciona para `/` | Cadastro publico foi desativado na rota publica. |
-
-### Area logada
-
-| Rota | Pagina | Descricao |
-| --- | --- | --- |
-| `/propostas` | `NovaProposta.tsx` | Cria proposta real com cliente e servicos vindos do backend. |
-| `/propostas/:id` | `PropostaDetalhes.tsx` | Exibe proposta por ID, cliente, responsavel, itens, total e aprovar/reprovar. |
-
-### Admin
-
-| Rota | Pagina | Descricao |
-| --- | --- | --- |
-| `/admin` | `Dashboard.tsx` | Painel com metricas reais de propostas, clientes, equipamentos, servicos e status da API. |
-| `/admin/propostas` | `PropostaAdmin.tsx` | Lista propostas reais, com busca e acesso ao detalhe. |
-| `/admin/propostas/:id` | `PropostaAdmin.tsx` | Detalhe administrativo da proposta, com aprovar/reprovar. |
-| `/admin/clientes` | `Clientes.tsx` | CRUD de clientes usando as rotas do backend. |
-| `/admin/equipamentos` | `Equipamentos.tsx` | Lista equipamentos e fabricantes, busca e ativa/desativa equipamento. |
-| `/admin/equipamentos/novo` | `CadastrarEquipamento.tsx` | Cria equipamento, fabricante e servico inicial. |
-| `/admin/equipamentos/:id` | `CadastrarEquipamento.tsx` | Edita equipamento e servicos vinculados. |
-| `/admin/usuarios` | `Usuarios.tsx` | Lista usuarios cadastrados no backend. |
-| `/admin/usuarios/novo` | `CriarConta.tsx` | Registra usuario com nome, email, CPF, senha e confirmacao. |
-
-## Integracao com backend
-
-A camada `src/lib/catalog.ts` concentra os contratos REST:
-
-- `GET /api/health/check`
-- `GET /api/health/status`
-- `POST /api/auth/login`
-- `POST /api/auth/login/cpf`
-- `POST /api/auth/refresh`
-- `POST /api/auth/register`
-- `GET /api/clients`
-- `GET /api/clients/:id`
-- `POST /api/clients`
-- `PUT /api/clients/:id`
-- `DELETE /api/clients/:id`
-- `GET /api/manufacturers`
-- `GET /api/manufacturers/:id`
-- `POST /api/manufacturers`
-- `PUT /api/manufacturers/:id`
-- `DELETE /api/manufacturers/:id`
-- `GET /api/equipment`
-- `GET /api/equipment/:id`
-- `POST /api/equipment`
-- `PUT /api/equipment/:id`
-- `PATCH /api/equipment/:id/toggle`
-- `DELETE /api/equipment/:id`
-- `GET /api/services`
-- `GET /api/services/:id`
-- `POST /api/services`
-- `PUT /api/services/:id`
-- `DELETE /api/services/:id`
-- `GET /api/proposals`
-- `GET /api/proposals/:id`
-- `POST /api/proposals`
-- `POST /api/proposals/:id/approve`
-- `POST /api/proposals/:id/reject`
-- `DELETE /api/proposals/:id`
-- `GET /api/users`
-- `GET /api/users/:id`
-
-`src/lib/auth.ts` cuida de sessao, token JWT, refresh token, persistencia em `localStorage` ou `sessionStorage` e reenvio automatico de requisicoes apos refresh.
-
-## Scripts
-
-Execute dentro de `frontend/easy-web/`.
-
-| Comando | Descricao |
+| Área | Tecnologia |
 | --- | --- |
-| `npm run dev` | Inicia o Vite em modo desenvolvimento. |
-| `npm run build` | Gera build de producao. |
-| `npm run build:dev` | Gera build em modo development. |
-| `npm run preview` | Serve o build localmente. |
-| `npm run lint` | Executa ESLint. |
-| `npm test` | Executa Vitest uma vez. |
-| `npm run test:watch` | Executa Vitest em watch mode. |
+| Base | React 18, TypeScript, Vite |
+| Roteamento | React Router DOM 6 (`HashRouter`) |
+| Dados | TanStack React Query 5 |
+| Tempo real | `@microsoft/signalr` |
+| Interface | Tailwind CSS, shadcn/ui, Radix UI, Lucide |
+| Gráficos | Recharts |
+| Qualidade | Vitest, ESLint, TypeScript |
 
-## Desenvolvimento local
+## Como executar
 
-1. Instale dependencias:
+Pré-requisitos: Node.js 22 e a API do EASY rodando em `http://localhost:5000` (veja o README do backend).
 
 ```bash
+cd easy-web
 npm install
-```
-
-2. Suba o backend em `http://localhost:5000`.
-
-3. Rode o frontend:
-
-```bash
 npm run dev
 ```
 
-O Vite esta configurado em `vite.config.ts` para redirecionar chamadas `/api` para `http://localhost:5000`.
+A aplicação abre em `http://localhost:8080`. Em desenvolvimento, o Vite encaminha `/api` (REST) e `/hubs` (tempo real) para `http://localhost:5000`, então não é preciso configurar CORS.
 
-## Validacao
+## Variáveis de ambiente
 
-Validacoes recentes:
+| Variável | Obrigatória | Descrição |
+| --- | --- | --- |
+| `VITE_API_URL` | Em produção | Endereço público da API, sem barra no final (ex.: `https://api.easy.com.br`). Vazio usa o mesmo domínio do front, o que em desenvolvimento aciona o proxy do Vite. |
 
-- `npm run build`
-- `npm run lint`
+Crie um arquivo `easy-web/.env.local` para valores locais. Ele não deve ser versionado.
 
-O lint pode emitir avisos de Fast Refresh em componentes shadcn/ui que exportam componentes e helpers no mesmo arquivo.
+## Scripts
 
-## Limitacoes conhecidas do backend
+Execute dentro de `easy-web/`.
 
-- Propostas nao retornam validade, numero sequencial, condicao de pagamento, impostos ou URL de PDF.
-- Exclusoes de fabricantes, equipamentos, servicos e clientes podem ser bloqueadas quando existem vinculos no backend.
-- O front enriquece propostas buscando cliente, usuario, equipamento, fabricante e servico por rotas separadas quando necessario.
+| Comando | Descrição |
+| --- | --- |
+| `npm run dev` | Servidor de desenvolvimento com recarga automática. |
+| `npm run build` | Build de produção em `dist/`. |
+| `npm run preview` | Serve o build localmente para conferência. |
+| `npm test` | Executa os testes unitários (Vitest). |
+| `npm run test:watch` | Testes em modo contínuo durante o desenvolvimento. |
+| `npm run lint` | Análise estática com ESLint. |
+| `npx tsc -p tsconfig.app.json --noEmit` | Verificação de tipos. |
+
+## Perfis de acesso
+
+O menu e as ações se adaptam ao perfil do usuário. A API aplica as mesmas regras, então a interface nunca é a única barreira.
+
+| Perfil | Vê valores | Principais permissões |
+| --- | --- | --- |
+| **Admin** | Sim | Tudo, inclusive usuários, histórico de auditoria e desempenho da equipe. |
+| **Comercial** | Sim | Clientes, fabricantes, criação e revisão de propostas, aprovação, link para o cliente e painel comercial. |
+| **Engenheiro** | **Não** | Catálogo técnico, etapa de execução das propostas e painel de engenharia. |
+
+O engenheiro nunca vê preços: a API não envia os campos de valor, e as telas usam o hook `useCanSeePrices()` para não exibir colunas, cartões ou gráficos de valor.
+
+## Rotas
+
+### Públicas
+
+| Rota | Tela | Descrição |
+| --- | --- | --- |
+| `/` | Login | Acesso por e-mail ou CPF e senha. |
+| `/p/:token` | Proposta do cliente | Aberta pelo link enviado ao cliente. Mostra a proposta com os valores, sem a composição interna de custos, e permite aprovar ou reprovar sem login. O link expira em 30 dias e deixa de aceitar resposta se a proposta for revisada. |
+
+### Área logada
+
+| Rota | Tela | Acesso | Descrição |
+| --- | --- | --- | --- |
+| `/admin` | Painel | Todos | Painel do perfil. O Admin alterna entre Comercial e Engenharia. |
+| `/admin/propostas` | Propostas | Todos | Lista com filtros (período, mês, cliente, responsável, status, etapa e busca), ordenação, paginação, totais e exportação para Excel. Os filtros ficam na URL, então o link pode ser compartilhado. |
+| `/admin/propostas/:id` | Detalhe da proposta | Todos | Dados congelados da proposta, revisões, linha do tempo e etapa. Aprovar, revisar e gerar o link do cliente são ações do Comercial e do Admin. |
+| `/propostas` | Nova proposta | Comercial, Admin | Montagem por itens: equipamento, tecnologia, quantidades e serviços. |
+| `/admin/clientes` | Clientes | Todos (edição: Comercial, Admin) | Cadastro completo de clientes e contatos. |
+| `/admin/clientes/:id` | Visão do cliente | Todos | Cadastro, contatos, indicadores e propostas com status em tempo real. |
+| `/admin/equipamentos` | Equipamentos | Todos | Equipamentos com várias tecnologias, fotos e histórico de versões. |
+| `/admin/servicos` | Serviços | Todos (preços: Comercial, Admin) | Serviços por equipamento. |
+| `/admin/analises-criticas` | Análises críticas | Todos | Análises com horas de engenheiro e de técnico. |
+| `/admin/fabricantes` | Fabricantes | Comercial, Admin | Cadastro de fabricantes. |
+| `/admin/usuarios` | Usuários | Admin | Gestão e cadastro de usuários. |
+| `/admin/historico` | Histórico | Admin | Log de auditoria de alterações. |
+
+## Integração com a API
+
+- **Camada única de acesso:** todas as chamadas REST ficam em `src/lib/catalog.ts`. Telas e componentes não chamam `fetch` diretamente.
+- **Autenticação:** `src/lib/auth.ts` gerencia o token JWT e o refresh token, e repete automaticamente a requisição após renovar a sessão. Ao entrar ou sair, o cache de dados é descartado.
+- **Tempo real:** `src/hooks/use-proposal-live-updates.ts` conecta ao hub SignalR `/hubs/proposals`. A cada evento `proposalChanged`, atualiza listas, painéis, detalhes e a visão do cliente. Se o hub estiver indisponível, as telas atualizam sozinhas a cada 30 segundos.
+- **Contratos:** a documentação completa dos endpoints fica no Swagger da API (`/swagger`, disponível em ambiente de desenvolvimento).
+
+## Estrutura do projeto
+
+```text
+easy-web/src/
+├── components/
+│   ├── ui/              # Componentes base (shadcn/ui)
+│   ├── client/          # Formulário e gráficos de cliente
+│   ├── dashboard/       # Painéis comercial e de engenharia
+│   ├── filters/         # Barra de filtros compartilhada
+│   ├── proposal/        # Detalhe, revisões, itens e link da proposta
+│   └── ...              # Layout, proteção de rotas, histórico de versões
+├── contexts/            # Sessão do usuário
+├── hooks/               # Permissões de preço, filtros na URL, tempo real
+├── lib/
+│   ├── catalog.ts       # Cliente da API (tipos e chamadas)
+│   ├── auth.ts          # Sessão, JWT e refresh token
+│   ├── proposal-filters.ts  # Filtros de período e conversão para a API
+│   ├── query-keys.ts    # Chaves de cache do React Query
+│   └── roles.ts         # Perfis e permissões
+├── pages/               # Telas (área logada em pages/admin)
+└── App.tsx              # Rotas e providers
+```
+
+## Deploy
+
+O `Dockerfile` gera o build com Node e serve os arquivos estáticos com Nginx (`nginx.conf`). Defina `VITE_API_URL` no momento do build. Na API, inclua o domínio do front em `Cors__AllowedOrigins`.
+
+## Limitações conhecidas
+
+- **Proposta comercial:** ainda não tem validade, condição de pagamento, impostos nem geração de PDF.
+- **Exclusões:** fabricantes, equipamentos, serviços e clientes com vínculos não podem ser excluídos. Equipamentos devem ser desativados.
+- **Roteamento:** a aplicação usa `HashRouter` (URLs com `#/`). Migrar para `BrowserRouter`, que o `nginx.conf` já suporta, permitiria adotar bibliotecas de estado na URL como o `nuqs`.
+- **Testes de interface:** os testes unitários cobrem a lógica de filtros, períodos, comparação entre períodos e permissões (`src/lib/__tests__`). Ainda não há testes de componentes ou de navegação. As regras de acesso e de valores também são validadas pelos testes ponta a ponta da API.

@@ -1,163 +1,144 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowRight } from "lucide-react";
 import AdminLayout from "@/components/AdminLayout";
-import { ArrowRight, Check } from "lucide-react";
+import ProposalItemsBuilder from "@/components/ProposalItemsBuilder";
 import { useAuth } from "@/contexts/AuthContext";
+import { useCanSeePrices } from "@/hooks/use-can-see-prices";
+import { createProposal, getClients, getEquipments, getServices } from "@/lib/catalog";
 import {
-  ClientDto,
-  EquipmentDto,
-  formatCurrency,
-  getClients,
-  getEquipments,
-  getManufacturers,
-  getServiceTypeLabel,
-  getServices,
-  ManufacturerDto,
-  ServiceDto,
-  createProposal,
-} from "@/lib/catalog";
+  createEmptyDraftItem,
+  DraftProposalItem,
+  draftItemSubtotal,
+  draftItemsToPayload,
+  validateDraftItems,
+} from "@/lib/proposal-draft";
+import { queryKeys } from "@/lib/query-keys";
+import { isEngenheiro } from "@/lib/roles";
 
 const NovaProposta = () => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { session } = useAuth();
-  const [clients, setClients] = useState<ClientDto[]>([]);
-  const [services, setServices] = useState<ServiceDto[]>([]);
-  const [equipments, setEquipments] = useState<EquipmentDto[]>([]);
-  const [manufacturers, setManufacturers] = useState<ManufacturerDto[]>([]);
-  const [selectedClientId, setSelectedClientId] = useState("");
-  const [selectedServices, setSelectedServices] = useState<string[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { canSeePrices, money } = useCanSeePrices();
+  const [clientId, setClientId] = useState("");
+  const [contactId, setContactId] = useState("");
+  const [notes, setNotes] = useState("");
+  const [items, setItems] = useState<DraftProposalItem[]>(() => [createEmptyDraftItem()]);
   const [errorMessage, setErrorMessage] = useState("");
 
-  useEffect(() => {
-    let isMounted = true;
+  const clientsQuery = useQuery({ queryKey: queryKeys.clients, queryFn: getClients });
+  const equipmentsQuery = useQuery({
+    queryKey: queryKeys.catalog.equipments,
+    queryFn: () => getEquipments({ includeInactive: true }),
+  });
+  const servicesQuery = useQuery({
+    queryKey: queryKeys.catalog.services,
+    queryFn: () => getServices(),
+  });
 
-    Promise.all([
-      getClients(),
-      getServices(),
-      getEquipments({ includeInactive: false }),
-      getManufacturers(),
-    ])
-      .then(([clientItems, serviceItems, equipmentItems, manufacturerItems]) => {
-        if (!isMounted) {
-          return;
-        }
+  const clients = clientsQuery.data ?? [];
+  const equipments = equipmentsQuery.data ?? [];
+  const services = useMemo(() => servicesQuery.data ?? [], [servicesQuery.data]);
+  const isLoading = clientsQuery.isLoading || equipmentsQuery.isLoading || servicesQuery.isLoading;
+  const loadError = clientsQuery.error ?? equipmentsQuery.error ?? servicesQuery.error;
 
-        setClients(clientItems);
-        setServices(serviceItems);
-        setEquipments(equipmentItems);
-        setManufacturers(manufacturerItems);
-      })
-      .catch((error) => {
-        if (isMounted) {
-          setErrorMessage(
-            error instanceof Error ? error.message : "Não foi possível carregar os dados.",
-          );
-        }
-      })
-      .finally(() => {
-        if (isMounted) {
-          setIsLoading(false);
-        }
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-  const equipmentById = useMemo(
-    () => new Map(equipments.map((equipment) => [equipment.id, equipment])),
-    [equipments],
+  const selectedClient = clients.find((client) => client.id === clientId);
+  const serviceById = useMemo(
+    () => new Map(services.map((service) => [service.id, service])),
+    [services],
   );
 
-  const manufacturerById = useMemo(
-    () => new Map(manufacturers.map((manufacturer) => [manufacturer.id, manufacturer])),
-    [manufacturers],
-  );
+  const subtotals = items.map((item) => draftItemSubtotal(item, serviceById));
+  const total = subtotals.every((value) => value !== null)
+    ? subtotals.reduce<number>((sum, value) => sum + (value ?? 0), 0)
+    : null;
+  const totalEquipments = items.reduce((sum, item) => sum + (Number(item.equipmentQuantity) || 0), 0);
+  const totalSamples = items.reduce((sum, item) => sum + (Number(item.sampleQuantity) || 0), 0);
 
-  const selected = useMemo(
-    () => services.filter((service) => selectedServices.includes(service.id)),
-    [selectedServices, services],
-  );
+  const createMutation = useMutation({
+    mutationFn: createProposal,
+    onSuccess: (proposal) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.proposals });
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard });
+      queryClient.invalidateQueries({ queryKey: queryKeys.clientOverview(proposal.clientId) });
+      navigate(`/propostas/${proposal.id}`);
+    },
+    onError: (error) =>
+      setErrorMessage(
+        error instanceof Error ? error.message : "Não foi possível criar a proposta.",
+      ),
+  });
 
-  const total = selected.reduce((sum, service) => sum + service.price, 0);
-  const canSubmit = selectedClientId && selectedServices.length > 0 && !isSubmitting;
-
-  const toggleService = (id: string) => {
-    setSelectedServices((prev) =>
-      prev.includes(id) ? prev.filter((serviceId) => serviceId !== id) : [...prev, id],
-    );
-  };
-
-  const getServiceTitle = (service: ServiceDto) => {
-    const equipment = equipmentById.get(service.equipmentId);
-    const manufacturer = equipment
-      ? manufacturerById.get(equipment.manufacturerId)?.name
-      : undefined;
-
-    return [equipment?.name, equipment?.model, manufacturer].filter(Boolean).join(" - ");
-  };
-
-  const handleSubmit = async () => {
+  const handleSubmit = () => {
     setErrorMessage("");
 
-    if (!selectedClientId || selectedServices.length === 0) {
-      setErrorMessage("Selecione um cliente e ao menos um serviço.");
+    if (!clientId) {
+      setErrorMessage("Selecione um cliente.");
       return;
     }
 
-    setIsSubmitting(true);
-
-    try {
-      const proposal = await createProposal({
-        clientId: selectedClientId,
-        userId: session?.user.id || undefined,
-        serviceIds: selectedServices,
-      });
-
-      navigate(`/propostas/${proposal.id}`);
-    } catch (error) {
-      setErrorMessage(
-        error instanceof Error ? error.message : "Não foi possível criar a proposta.",
-      );
-    } finally {
-      setIsSubmitting(false);
+    const validation = validateDraftItems(items);
+    if (validation) {
+      setErrorMessage(validation);
+      return;
     }
+
+    createMutation.mutate({
+      clientId,
+      contactId: contactId || undefined,
+      notes: notes.trim() || undefined,
+      items: draftItemsToPayload(items),
+    });
   };
+
+  if (isEngenheiro(session?.user.role)) {
+    return (
+      <AdminLayout title="Nova Proposta">
+        <p className="rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
+          Apenas usuários Comercial ou Admin podem criar propostas.
+        </p>
+      </AdminLayout>
+    );
+  }
 
   return (
     <AdminLayout title="Nova Proposta">
-        <div className="mb-8">
-          <h1 className="font-heading text-3xl font-bold tracking-tight">Nova Proposta</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Configure cliente e serviços usando os dados cadastrados no backend.
-          </p>
-        </div>
+      <div className="mb-8">
+        <h1 className="font-heading text-3xl font-bold tracking-tight">Nova Proposta</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Escolha o cliente e monte os itens: equipamento, tecnologia, quantidades e serviços.
+        </p>
+      </div>
 
-        {errorMessage && (
-          <p className="mb-5 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
-            {errorMessage}
-          </p>
-        )}
+      {(errorMessage || loadError) && (
+        <p className="mb-5 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
+          {errorMessage ||
+            (loadError instanceof Error ? loadError.message : "Não foi possível carregar os dados.")}
+        </p>
+      )}
 
-        <div className="flex flex-col gap-8 lg:flex-row">
-          <div className="flex-1 space-y-8">
-            <section>
-              <div className="mb-4 flex items-center gap-3">
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-foreground text-xs font-bold text-background">
-                  1
-                </span>
-                <h2 className="font-heading text-lg font-semibold">Selecionar Cliente</h2>
-              </div>
+      <div className="flex flex-col gap-8 lg:flex-row">
+        <div className="flex-1 space-y-8">
+          <section>
+            <div className="mb-4 flex items-center gap-3">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-foreground text-xs font-bold text-background">
+                1
+              </span>
+              <h2 className="font-heading text-lg font-semibold">Cliente e contato</h2>
+            </div>
+            <div className="grid gap-4 md:grid-cols-2">
               <div>
                 <label className="mb-1.5 block text-sm font-medium text-muted-foreground">
                   Cliente
                 </label>
                 <select
-                  value={selectedClientId}
-                  onChange={(event) => setSelectedClientId(event.target.value)}
+                  value={clientId}
+                  onChange={(event) => {
+                    setClientId(event.target.value);
+                    setContactId("");
+                  }}
                   disabled={isLoading || clients.length === 0}
                   className="w-full rounded-lg border border-border bg-background px-4 py-3 text-sm outline-none transition-colors focus:border-foreground disabled:cursor-not-allowed disabled:opacity-60"
                 >
@@ -166,123 +147,124 @@ const NovaProposta = () => {
                   </option>
                   {clients.map((client) => (
                     <option key={client.id} value={client.id}>
-                      {client.name} - {client.cnpj}
+                      {client.tradeName ? `${client.tradeName} (${client.name})` : client.name} -{" "}
+                      {client.cnpj}
                     </option>
                   ))}
                 </select>
               </div>
-            </section>
-
-            <section>
-              <div className="mb-4 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-foreground text-xs font-bold text-background">
-                    2
-                  </span>
-                  <h2 className="font-heading text-lg font-semibold">Catálogo de Serviços</h2>
-                </div>
-                <span className="rounded-full border border-border px-3 py-1 text-xs font-medium text-muted-foreground">
-                  {services.length} serviços
-                </span>
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-muted-foreground">
+                  Contato
+                </label>
+                <select
+                  value={contactId}
+                  onChange={(event) => setContactId(event.target.value)}
+                  disabled={!selectedClient}
+                  className="w-full rounded-lg border border-border bg-background px-4 py-3 text-sm outline-none transition-colors focus:border-foreground disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <option value="">Contato principal (padrão)</option>
+                  {selectedClient?.contacts.map((contact) => (
+                    <option key={contact.id} value={contact.id}>
+                      {contact.name}
+                      {contact.role ? ` - ${contact.role}` : ""}
+                    </option>
+                  ))}
+                </select>
               </div>
-
-              {isLoading && (
-                <p className="rounded-lg border border-border bg-card px-4 py-6 text-center text-sm text-muted-foreground">
-                  Carregando catálogo...
-                </p>
-              )}
-
-              {!isLoading && services.length === 0 && (
-                <p className="rounded-lg border border-border bg-card px-4 py-6 text-center text-sm text-muted-foreground">
-                  Nenhum serviço cadastrado.
-                </p>
-              )}
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {services.map((service) => {
-                  const isSelected = selectedServices.includes(service.id);
-                  const serviceTitle = getServiceTitle(service);
-
-                  return (
-                    <button
-                      key={service.id}
-                      type="button"
-                      onClick={() => toggleService(service.id)}
-                      className={`flex items-start gap-3 rounded-lg border p-4 text-left transition-colors ${
-                        isSelected
-                          ? "border-foreground bg-accent/50"
-                          : "border-border hover:border-muted-foreground/50"
-                      }`}
-                    >
-                      <div
-                        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors ${
-                          isSelected
-                            ? "border-foreground bg-foreground"
-                            : "border-muted-foreground/40"
-                        }`}
-                      >
-                        {isSelected && <Check className="h-3 w-3 text-background" />}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-start justify-between gap-3">
-                          <span className="text-sm font-semibold">{service.description}</span>
-                          <span className="shrink-0 text-sm font-semibold">
-                            {formatCurrency(service.price)}
-                          </span>
-                        </div>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                          {serviceTitle || "Equipamento não encontrado"} -{" "}
-                          {getServiceTypeLabel(service.type)} - {service.deadlineDays} dias
-                        </p>
-                      </div>
-                    </button>
-                  );
-                })}
+              <div className="md:col-span-2">
+                <label className="mb-1.5 block text-sm font-medium text-muted-foreground">
+                  Observações
+                </label>
+                <textarea
+                  rows={3}
+                  value={notes}
+                  onChange={(event) => setNotes(event.target.value)}
+                  placeholder="Informações adicionais para a proposta (opcional)"
+                  className="w-full resize-none rounded-lg border border-border bg-background px-4 py-3 text-sm outline-none transition-colors focus:border-foreground"
+                />
               </div>
-            </section>
-          </div>
-
-          <aside className="w-full lg:w-80">
-            <div className="sticky top-24 rounded-xl border border-border bg-card p-6 shadow-sm">
-              <h3 className="font-heading text-lg font-semibold">Resumo da Proposta</h3>
-
-              <div className="mt-4 space-y-3">
-                {selected.length === 0 && (
-                  <p className="text-sm text-muted-foreground">Nenhum serviço selecionado.</p>
-                )}
-
-                {selected.map((service) => (
-                  <div key={service.id} className="flex items-start justify-between gap-3 text-sm">
-                    <div>
-                      <p className="font-medium">{service.description}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {getServiceTypeLabel(service.type)}
-                      </p>
-                    </div>
-                    <span className="font-semibold">{formatCurrency(service.price)}</span>
-                  </div>
-                ))}
-              </div>
-
-              <div className="my-4 border-t border-border" />
-
-              <div className="flex items-center justify-between">
-                <span className="font-heading font-semibold">Total Geral</span>
-                <span className="font-heading text-xl font-bold">{formatCurrency(total)}</span>
-              </div>
-
-              <button
-                type="button"
-                disabled={!canSubmit}
-                onClick={handleSubmit}
-                className="mt-6 flex w-full items-center justify-center gap-2 rounded-lg bg-foreground py-3 font-heading text-sm font-semibold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                {isSubmitting ? "Criando..." : "Criar Proposta"}
-                <ArrowRight className="h-4 w-4" />
-              </button>
             </div>
-          </aside>
+          </section>
+
+          <section>
+            <div className="mb-4 flex items-center gap-3">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-foreground text-xs font-bold text-background">
+                2
+              </span>
+              <h2 className="font-heading text-lg font-semibold">Itens da proposta</h2>
+            </div>
+            {isLoading ? (
+              <p className="rounded-lg border border-border bg-card px-4 py-6 text-center text-sm text-muted-foreground">
+                Carregando catálogo...
+              </p>
+            ) : (
+              <ProposalItemsBuilder
+                items={items}
+                onChange={setItems}
+                equipments={equipments}
+                services={services}
+                disabled={createMutation.isPending}
+              />
+            )}
+          </section>
         </div>
+
+        <aside className="w-full lg:w-80">
+          <div className="sticky top-24 rounded-xl border border-border bg-card p-6 shadow-sm">
+            <h3 className="font-heading text-lg font-semibold">Resumo da Proposta</h3>
+
+            <dl className="mt-4 space-y-2 text-sm">
+              <div className="flex justify-between">
+                <dt className="text-muted-foreground">Itens</dt>
+                <dd className="font-medium">{items.length}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-muted-foreground">Equipamentos</dt>
+                <dd className="font-medium">{totalEquipments}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-muted-foreground">Amostras</dt>
+                <dd className="font-medium">{totalSamples}</dd>
+              </div>
+            </dl>
+
+            {canSeePrices && (
+              <>
+                <div className="mt-4 space-y-2">
+                  {items.map((item, index) =>
+                    subtotals[index] !== null && item.serviceIds.length > 0 ? (
+                      <div key={item.key} className="flex justify-between text-xs">
+                        <span className="text-muted-foreground">Item {index + 1}</span>
+                        <span className="font-medium">{money(subtotals[index])}</span>
+                      </div>
+                    ) : null,
+                  )}
+                </div>
+                {total !== null && (
+                  <>
+                    <div className="my-4 border-t border-border" />
+                    <div className="flex items-center justify-between">
+                      <span className="font-heading font-semibold">Total Geral</span>
+                      <span className="font-heading text-xl font-bold">{money(total)}</span>
+                    </div>
+                  </>
+                )}
+              </>
+            )}
+
+            <button
+              type="button"
+              disabled={createMutation.isPending || isLoading}
+              onClick={handleSubmit}
+              className="mt-6 flex w-full items-center justify-center gap-2 rounded-lg bg-foreground py-3 font-heading text-sm font-semibold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {createMutation.isPending ? "Criando..." : "Criar Proposta"}
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
+        </aside>
+      </div>
     </AdminLayout>
   );
 };

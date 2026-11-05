@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
+import { NavLink } from "@/components/NavLink";
 import { Search, HelpCircle, LayoutDashboard, FileText, Users, Monitor, LogOut, Factory, Wrench, ShieldAlert, History } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
-import { isEngenheiro, isAdmin } from "@/lib/roles";
+import { isEngenheiro, isAdmin, ROLES } from "@/lib/roles";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,7 +27,7 @@ interface AdminLayoutProps {
 }
 
 const navItems = [
-  { label: "Painel Principal", icon: LayoutDashboard, to: "/admin" },
+  { label: "Painel", icon: LayoutDashboard, to: "/admin" },
   { label: "Propostas", icon: FileText, to: "/admin/propostas" },
   { label: "Clientes", icon: Users, to: "/admin/clientes" },
   { label: "Fabricantes", icon: Factory, to: "/admin/fabricantes" },
@@ -56,9 +57,13 @@ const AdminLayout = ({ children, title }: AdminLayoutProps) => {
     navigate("/", { replace: true });
   };
 
+  const role = session?.user.role;
+  const dashboardSubtitle =
+    role === ROLES.Admin ? "Administração" : role === ROLES.Comercial ? "Comercial" : "Engenharia";
+
   const visibleNavItems = navItems.filter((item) => {
     if (item.to === "/admin/fabricantes") return !isEngenheiro(session?.user.role);
-    if (item.to === "/admin/historico") return isAdmin(session?.user.role);
+    if (item.to === "/admin/historico" || item.to === "/admin/usuarios") return isAdmin(session?.user.role);
     return true;
   });
 
@@ -93,8 +98,15 @@ const AdminLayout = ({ children, title }: AdminLayoutProps) => {
               className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               activeClassName="bg-foreground text-background hover:bg-foreground hover:text-background font-medium"
             >
-              <item.icon className="h-4 w-4" />
-              {item.label}
+              <item.icon className="h-4 w-4 shrink-0" />
+              {item.to === "/admin" ? (
+                <span className="flex min-w-0 flex-1 items-baseline justify-between gap-2">
+                  {item.label}
+                  <span className="truncate text-[10px] font-normal opacity-70">{dashboardSubtitle}</span>
+                </span>
+              ) : (
+                item.label
+              )}
             </NavLink>
           ))}
         </nav>
@@ -117,7 +129,8 @@ const AdminLayout = ({ children, title }: AdminLayoutProps) => {
       </aside>
 
       {/* Main content */}
-      <div className="flex flex-1 flex-col">
+      {/* min-w-0: sem isso a coluna cresce com tabelas largas em vez de rolá-las */}
+      <div className="flex min-w-0 flex-1 flex-col">
         {/* Top bar */}
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-card px-6">
           <h2 className="font-heading text-sm font-semibold">{title}</h2>

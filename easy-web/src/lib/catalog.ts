@@ -5,12 +5,20 @@ const API_BASE_URL = import.meta.env.VITE_API_URL ?? "";
 export interface ManufacturerDto {
   id: string;
   name: string;
+  version?: number;
+  createdAt?: string;
+  updatedAt?: string | null;
 }
 
 export interface CriticalAnalysisDto {
   id: string;
   title: string;
   content: string;
+  engineerHours: number;
+  technicianHours: number;
+  version?: number;
+  createdAt?: string;
+  updatedAt?: string | null;
 }
 
 export interface AuditLogDto {
@@ -83,52 +91,122 @@ export interface EquipmentPhotoDto {
   order: number;
 }
 
+export interface EquipmentTechnologyDto {
+  id: string;
+  name: string;
+  description: string;
+}
+
 export interface EquipmentDto {
   id: string;
   name: string;
   manufacturerId: string;
+  manufacturerName?: string;
   model: string;
-  technology: string;
   requirement: string;
   scope: string;
   criticalAnalysisId: string;
   isActive: boolean;
+  technologies: EquipmentTechnologyDto[];
+  version?: number;
+  createdAt?: string;
+  updatedAt?: string | null;
   photos?: EquipmentPhotoDto[];
 }
 
-type RawEquipmentDto = Omit<EquipmentDto, "photos"> & {
-  photos?: EquipmentPhotoDto[] | { $values?: EquipmentPhotoDto[] };
+type MaybeCollection<T> = T[] | { $values?: T[] } | null | undefined;
+
+type RawEquipmentDto = Omit<EquipmentDto, "photos" | "technologies"> & {
+  photos?: MaybeCollection<EquipmentPhotoDto>;
+  technologies?: MaybeCollection<EquipmentTechnologyDto>;
 };
+
+export interface EquipmentTechnologyPayload {
+  id?: string;
+  name: string;
+  description?: string;
+}
 
 export interface CreateEquipmentPayload {
   name: string;
   manufacturerId: string;
   model: string;
-  technology: string;
   requirement: string;
   scope: string;
   criticalAnalysisId: string;
   isActive: boolean;
+  technologies: EquipmentTechnologyPayload[];
 }
 
 export type UpdateEquipmentPayload = CreateEquipmentPayload;
+
+/** Valores monetários são omitidos pelo backend quando o usuário é Engenheiro. */
+export interface ServiceRoleHourDto {
+  id?: string;
+  serviceId?: string;
+  role: string;
+  hours: number;
+  hourlyRate?: number;
+  basePrice?: number;
+}
 
 export interface ServiceDto {
   id: string;
   equipmentId: string;
   description: string;
-  price: number;
+  price?: number;
+  basePrice?: number;
+  financialPrice?: number;
+  commercialPrice?: number;
+  commercialWeight?: number;
   deadlineDays: number;
   type: number | string;
+  version?: number;
+  roleHours?: ServiceRoleHourDto[];
+}
+
+export interface ContactDto {
+  id: string;
+  companyId?: string;
+  name: string;
+  email: string;
+  phone: string;
+  role: string;
+}
+
+export interface ContactPayload {
+  id?: string;
+  name: string;
+  email: string;
+  phone: string;
+  role?: string;
 }
 
 export interface ClientDto {
   id: string;
   name: string;
+  tradeName: string;
   cnpj: string;
+  stateRegistration: string;
+  municipalRegistration: string;
   email: string;
   phone: string;
+  website: string;
+  segment: string;
+  zipCode: string;
+  street: string;
+  number: string;
+  complement: string;
+  district: string;
+  city: string;
+  state: string;
   address: string;
+  fullAddress: string;
+  notes: string;
+  contacts: ContactDto[];
+  version?: number;
+  createdAt?: string;
+  updatedAt?: string | null;
 }
 
 export interface UserDto {
@@ -149,27 +227,76 @@ export interface UpdateUserPayload {
 export interface CreateServicePayload {
   equipmentId: string;
   description: string;
-  price: number;
+  price?: number;
   deadlineDays: number;
   type: number;
 }
 
 export interface UpdateServicePayload {
   description: string;
-  price: number;
+  price?: number;
   deadlineDays: number;
   type: number;
 }
 
 export interface CreateClientPayload {
   name: string;
+  tradeName?: string;
   cnpj: string;
-  email: string;
-  phone: string;
-  address: string;
+  stateRegistration?: string;
+  municipalRegistration?: string;
+  email?: string;
+  phone?: string;
+  website?: string;
+  segment?: string;
+  zipCode?: string;
+  street?: string;
+  number?: string;
+  complement?: string;
+  district?: string;
+  city?: string;
+  state?: string;
+  address?: string;
+  notes?: string;
+  contacts: ContactPayload[];
 }
 
 export type UpdateClientPayload = CreateClientPayload;
+
+export interface ClientOverviewStatsDto {
+  totalProposals: number;
+  issued: number;
+  approved: number;
+  rejected: number;
+  inAnalysis: number;
+  awaitingClient: number;
+  inExecution: number;
+  completed: number;
+  approvedValue?: number;
+  lastProposalAt: string | null;
+}
+
+export interface ClientProposalSummaryDto {
+  id: string;
+  code: string;
+  revision: number;
+  displayCode: string;
+  status: number | string;
+  stage: number | string;
+  createdAt: string;
+  updatedAt: string | null;
+  approvedAt: string | null;
+  itemsCount: number;
+  totalEquipmentQuantity: number;
+  totalSampleQuantity: number;
+  totalPrice?: number;
+}
+
+export interface ClientOverviewDto {
+  client: ClientDto;
+  stats: ClientOverviewStatsDto;
+  proposals: ClientProposalSummaryDto[];
+}
 
 export interface CreateManufacturerPayload {
   name: string;
@@ -180,31 +307,195 @@ export type UpdateManufacturerPayload = CreateManufacturerPayload;
 export interface CreateCriticalAnalysisPayload {
   title: string;
   content: string;
+  engineerHours: number;
+  technicianHours: number;
 }
 
 export type UpdateCriticalAnalysisPayload = CreateCriticalAnalysisPayload;
 
-export interface ProposalServiceDto {
+export interface ProposalContactSnapshotDto {
+  id: string | null;
+  name: string;
+  email: string;
+  phone: string;
+  role: string;
+}
+
+export interface ProposalClientSnapshotDto {
+  name: string;
+  tradeName: string;
+  cnpj: string;
+  stateRegistration: string;
+  municipalRegistration: string;
+  email: string;
+  phone: string;
+  fullAddress: string;
+  city: string;
+  state: string;
+  clientVersion: number;
+  contact: ProposalContactSnapshotDto | null;
+}
+
+export interface ProposalRoleHourDto {
+  role: string;
+  hours: number;
+  hourlyRate?: number;
+  basePrice?: number;
+}
+
+export interface ProposalItemServiceDto {
+  id: string;
   serviceId: string;
-  priceAtTime: number;
+  serviceVersion: number;
+  description: string;
+  type: number | string;
+  deadlineDays: number;
+  unitPrice?: number;
+  lineTotal?: number;
+  basePriceAtTime?: number;
+  financialPriceAtTime?: number;
+  commercialPriceAtTime?: number;
+  commercialWeightAtTime?: number;
+  roleHours: ProposalRoleHourDto[];
+}
+
+export interface ProposalItemDto {
+  id: string;
+  order: number;
+  equipmentId: string;
+  equipmentVersion: number;
+  equipmentName: string;
+  equipmentModel: string;
+  manufacturerName: string;
+  requirement: string;
+  scope: string;
+  technologyId: string;
+  technologyName: string;
+  technologyDescription: string;
+  criticalAnalysisId: string;
+  criticalAnalysisVersion: number;
+  criticalAnalysisTitle: string;
+  criticalAnalysisContent: string;
+  engineerHours: number;
+  technicianHours: number;
+  equipmentQuantity: number;
+  sampleQuantity: number;
+  subtotal?: number;
+  services: ProposalItemServiceDto[];
+}
+
+export type ProposalEventType = "Created" | "Revised" | "StatusChanged" | "StageChanged";
+
+export interface ProposalEventDto {
+  id: string;
+  type: ProposalEventType | string;
+  fromValue: string | null;
+  toValue: string | null;
+  userName: string;
+  createdAt: string;
 }
 
 export interface ProposalDto {
   id: string;
+  code: string;
+  revision: number;
+  displayCode: string;
+  isCurrentRevision: boolean;
+  previousRevisionId: string | null;
+  supersededByProposalId: string | null;
+  supersededAt: string | null;
+  revisionReason: string;
   clientId: string;
   userId: string;
+  userName: string;
   status: number | string;
   stage: number | string;
-  totalPrice: number;
   createdAt: string;
   updatedAt?: string | null;
-  items: ProposalServiceDto[];
+  approvedAt?: string | null;
+  /** Quando foi aprovada ou reprovada. */
+  decidedAt?: string | null;
+  /** Maior prazo (dias corridos) entre os serviços, congelado na criação. */
+  maxDeadlineDays?: number;
+  /** Aprovação + maior prazo. */
+  expectedDeliveryAt?: string | null;
+  notes: string;
+  client: ProposalClientSnapshotDto | null;
+  totalPrice?: number;
+  totalEquipmentQuantity: number;
+  totalSampleQuantity: number;
+  items: ProposalItemDto[];
+  events: ProposalEventDto[];
 }
 
-export interface CreateProposalPayload {
-  clientId: string;
-  userId?: string;
+export interface ProposalRevisionSummaryDto {
+  id: string;
+  revision: number;
+  displayCode: string;
+  status: number | string;
+  stage: number | string;
+  isCurrentRevision: boolean;
+  revisionReason: string;
+  createdAt: string;
+  userName: string;
+  supersededAt: string | null;
+  totalPrice?: number;
+}
+
+export interface ProposalItemPayload {
+  equipmentId: string;
+  technologyId: string;
+  equipmentQuantity: number;
+  sampleQuantity: number;
   serviceIds: string[];
+}
+
+export interface ProposalPayload {
+  clientId: string;
+  contactId?: string;
+  notes?: string;
+  items: ProposalItemPayload[];
+}
+
+export interface ProposalRevisionPayload {
+  clientId?: string;
+  contactId?: string;
+  notes?: string;
+  revisionReason: string;
+  items: ProposalItemPayload[];
+}
+
+export type ProposalLiveAction = "created" | "revised" | "status" | "stage" | "deleted";
+
+export interface ProposalChangedEvent {
+  proposalId: string;
+  code: string;
+  revision: number;
+  clientId: string;
+  status: number | string;
+  stage: number | string;
+  action: ProposalLiveAction;
+  at: string;
+}
+
+export const VERSIONED_ENTITIES = {
+  Equipment: "Equipment",
+  Service: "Service",
+  CriticalAnalysis: "CriticalAnalysis",
+  Client: "Client",
+  Manufacturer: "Manufacturer",
+} as const;
+
+export type VersionedEntityName = (typeof VERSIONED_ENTITIES)[keyof typeof VERSIONED_ENTITIES];
+
+export interface EntityVersionDto {
+  id: string;
+  entityName: string;
+  entityId: string;
+  version: number;
+  changedByUserName: string;
+  changedAt: string;
+  snapshot: Record<string, unknown>;
 }
 
 export interface HealthCheckDto {
@@ -218,58 +509,6 @@ export interface SystemStatusDto {
   version: string;
   databaseStatus: string;
   timestamp: string;
-}
-
-export interface DashboardStatusItemDto {
-  status: number;
-  label: string;
-  count: number;
-  revenue: number;
-}
-
-export interface DashboardMonthItemDto {
-  month: string;
-  count: number;
-  revenue: number;
-}
-
-export interface DashboardManufacturerItemDto {
-  manufacturerId: string;
-  manufacturerName: string;
-  totalEquipments: number;
-  activeEquipments: number;
-}
-
-export interface DashboardRecentProposalDto {
-  id: string;
-  clientId: string;
-  clientName: string;
-  userId: string;
-  userName: string;
-  status: number;
-  totalPrice: number;
-  createdAt: string;
-  itemsCount: number;
-}
-
-export interface DashboardSummaryDto {
-  totalProposals: number;
-  issuedProposals: number;
-  approvedProposals: number;
-  rejectedProposals: number;
-  totalRevenue: number;
-  approvedRevenue: number;
-  averageTicket: number;
-  totalClients: number;
-  totalEquipments: number;
-  activeEquipments: number;
-  totalServices: number;
-  internalServices: number;
-  externalServices: number;
-  statusBreakdown: DashboardStatusItemDto[];
-  monthlyRevenue: DashboardMonthItemDto[];
-  equipmentsByManufacturer: DashboardManufacturerItemDto[];
-  recentProposals: DashboardRecentProposalDto[];
 }
 
 export const PROPOSAL_STATUS_LABELS: Record<number, string> = {
@@ -322,6 +561,35 @@ export const getProposalStatusClass = (status: number | string) => {
 export const formatCurrency = (value: number) =>
   value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
+/** True when a money value was sent by the backend (key absent for Engenheiro). */
+export const hasValue = (value: number | null | undefined): value is number =>
+  typeof value === "number" && Number.isFinite(value);
+
+export const formatHours = (value: number | null | undefined) =>
+  `${Number(value ?? 0).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} h`;
+
+export const formatDateTime = (value?: string | null) =>
+  value ? new Date(value).toLocaleString("pt-BR") : "-";
+
+export const formatDate = (value?: string | null) =>
+  value ? new Date(value).toLocaleDateString("pt-BR") : "-";
+
+export const getProposalEventLabel = (event: ProposalEventDto) => {
+  if (event.type === "Created") return "Proposta criada";
+  if (event.type === "Revised") return `Nova revisão (${event.toValue ?? ""})`.replace(" ()", "");
+  if (event.type === "StatusChanged") {
+    const from = event.fromValue ? getProposalStatusLabel(event.fromValue) : "-";
+    const to = event.toValue ? getProposalStatusLabel(event.toValue) : "-";
+    return `Status: ${from} → ${to}`;
+  }
+  if (event.type === "StageChanged") {
+    const from = event.fromValue ? getProposalStageLabel(event.fromValue) : "-";
+    const to = event.toValue ? getProposalStageLabel(event.toValue) : "-";
+    return `Etapa: ${from} → ${to}`;
+  }
+  return event.type;
+};
+
 const readErrorMessage = async (response: Response) => {
   try {
     const body = await response.json();
@@ -331,7 +599,7 @@ const readErrorMessage = async (response: Response) => {
   }
 };
 
-const unwrapCollection = <T>(payload: T[] | { $values?: T[] } | null): T[] => {
+const unwrapCollection = <T>(payload: MaybeCollection<T>): T[] => {
   if (Array.isArray(payload)) {
     return payload;
   }
@@ -339,11 +607,69 @@ const unwrapCollection = <T>(payload: T[] | { $values?: T[] } | null): T[] => {
   return payload?.$values ?? [];
 };
 
-const buildQuery = (params: Record<string, string | number | boolean | undefined>) => {
+const normalizeEquipment = (raw: RawEquipmentDto): EquipmentDto => ({
+  ...raw,
+  photos: unwrapCollection(raw.photos),
+  technologies: unwrapCollection(raw.technologies),
+});
+
+type RawClientDto = Omit<ClientDto, "contacts"> & { contacts?: MaybeCollection<ContactDto> };
+
+const normalizeClient = (raw: RawClientDto): ClientDto => ({
+  ...raw,
+  contacts: unwrapCollection(raw.contacts),
+});
+
+type RawService = Omit<ServiceDto, "roleHours"> & { roleHours?: MaybeCollection<ServiceRoleHourDto> };
+
+const normalizeService = (raw: RawService): ServiceDto => ({
+  ...raw,
+  roleHours: unwrapCollection(raw.roleHours),
+});
+
+type RawProposal = Omit<ProposalDto, "items" | "events"> & {
+  items?: MaybeCollection<
+    Omit<ProposalItemDto, "services"> & {
+      services?: MaybeCollection<
+        Omit<ProposalItemServiceDto, "roleHours"> & {
+          roleHours?: MaybeCollection<ProposalRoleHourDto>;
+        }
+      >;
+    }
+  >;
+  events?: MaybeCollection<ProposalEventDto>;
+};
+
+const normalizeProposal = (raw: RawProposal): ProposalDto => ({
+  ...raw,
+  items: unwrapCollection(raw.items)
+    .map((item) => ({
+      ...item,
+      services: unwrapCollection(item.services).map((service) => ({
+        ...service,
+        roleHours: unwrapCollection(service.roleHours),
+      })),
+    }))
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
+  events: unwrapCollection(raw.events),
+});
+
+/**
+ * Serializes query params. Arrays become repeated keys (`status=1&status=2`);
+ * undefined, null, empty strings and empty arrays are skipped.
+ */
+export const buildQuery = (params: object) => {
   const searchParams = new URLSearchParams();
 
   Object.entries(params).forEach(([key, value]) => {
-    if (value !== undefined && value !== "") {
+    if (Array.isArray(value)) {
+      value
+        .filter((item) => item !== undefined && item !== null && item !== "")
+        .forEach((item) => searchParams.append(key, String(item)));
+      return;
+    }
+
+    if (value !== undefined && value !== null && value !== "") {
       searchParams.set(key, String(value));
     }
   });
@@ -389,47 +715,47 @@ export const getHealthCheck = async (): Promise<HealthCheckDto> =>
 export const getSystemStatus = async (): Promise<SystemStatusDto> =>
   publicRequest<SystemStatusDto>("/api/health/status");
 
-export const getDashboardSummary = async (): Promise<DashboardSummaryDto> => {
-  const payload = await request<DashboardSummaryDto & {
-    statusBreakdown?: DashboardStatusItemDto[] | { $values?: DashboardStatusItemDto[] };
-    monthlyRevenue?: DashboardMonthItemDto[] | { $values?: DashboardMonthItemDto[] };
-    equipmentsByManufacturer?:
-      | DashboardManufacturerItemDto[]
-      | { $values?: DashboardManufacturerItemDto[] };
-    recentProposals?: DashboardRecentProposalDto[] | { $values?: DashboardRecentProposalDto[] };
-  }>("/api/dashboard/summary");
-
-  return {
-    ...payload,
-    statusBreakdown: unwrapCollection(payload.statusBreakdown ?? []),
-    monthlyRevenue: unwrapCollection(payload.monthlyRevenue ?? []),
-    equipmentsByManufacturer: unwrapCollection(payload.equipmentsByManufacturer ?? []),
-    recentProposals: unwrapCollection(payload.recentProposals ?? []),
-  };
-};
-
 export const getClients = async (): Promise<ClientDto[]> => {
-  const payload = await request<ClientDto[] | { $values?: ClientDto[] }>("/api/clients");
-  return unwrapCollection(payload);
+  const payload = await request<MaybeCollection<RawClientDto>>("/api/clients");
+  return unwrapCollection(payload).map(normalizeClient);
 };
 
 export const getClient = async (id: string): Promise<ClientDto> =>
-  request<ClientDto>(`/api/clients/${id}`);
+  normalizeClient(await request<RawClientDto>(`/api/clients/${id}`));
+
+export const getClientOverview = async (id: string): Promise<ClientOverviewDto> => {
+  const payload = await request<
+    Omit<ClientOverviewDto, "client" | "proposals"> & {
+      client: RawClientDto;
+      proposals?: MaybeCollection<ClientProposalSummaryDto>;
+    }
+  >(`/api/clients/${id}/overview`);
+
+  return {
+    ...payload,
+    client: normalizeClient(payload.client),
+    proposals: unwrapCollection(payload.proposals),
+  };
+};
 
 export const createClient = async (payload: CreateClientPayload): Promise<ClientDto> =>
-  request<ClientDto>("/api/clients", {
-    method: "POST",
-    ...jsonBody(payload),
-  });
+  normalizeClient(
+    await request<RawClientDto>("/api/clients", {
+      method: "POST",
+      ...jsonBody(payload),
+    }),
+  );
 
 export const updateClient = async (
   id: string,
   payload: UpdateClientPayload,
 ): Promise<ClientDto> =>
-  request<ClientDto>(`/api/clients/${id}`, {
-    method: "PUT",
-    ...jsonBody(payload),
-  });
+  normalizeClient(
+    await request<RawClientDto>(`/api/clients/${id}`, {
+      method: "PUT",
+      ...jsonBody(payload),
+    }),
+  );
 
 export const deleteClient = async (id: string): Promise<void> =>
   request<void>(`/api/clients/${id}`, {
@@ -515,38 +841,39 @@ export const getEquipments = async (params: {
   const payload = await request<RawEquipmentDto[] | { $values?: RawEquipmentDto[] }>(
     `/api/equipment${buildQuery(params)}`,
   );
-  return unwrapCollection(payload).map((item) => ({
-    ...item,
-    photos: unwrapCollection(item.photos ?? []),
-  }));
+  return unwrapCollection(payload).map(normalizeEquipment);
 };
 
-export const getEquipment = async (id: string): Promise<EquipmentDto> => {
-  const raw = await request<RawEquipmentDto>(`/api/equipment/${id}`);
-  return { ...raw, photos: unwrapCollection(raw.photos ?? []) };
-};
+export const getEquipment = async (id: string): Promise<EquipmentDto> =>
+  normalizeEquipment(await request<RawEquipmentDto>(`/api/equipment/${id}`));
 
 export const createEquipment = async (
   payload: CreateEquipmentPayload,
 ): Promise<EquipmentDto> =>
-  request<EquipmentDto>("/api/equipment", {
-    method: "POST",
-    ...jsonBody(payload),
-  });
+  normalizeEquipment(
+    await request<RawEquipmentDto>("/api/equipment", {
+      method: "POST",
+      ...jsonBody(payload),
+    }),
+  );
 
 export const updateEquipment = async (
   id: string,
   payload: UpdateEquipmentPayload,
 ): Promise<EquipmentDto> =>
-  request<EquipmentDto>(`/api/equipment/${id}`, {
-    method: "PUT",
-    ...jsonBody(payload),
-  });
+  normalizeEquipment(
+    await request<RawEquipmentDto>(`/api/equipment/${id}`, {
+      method: "PUT",
+      ...jsonBody(payload),
+    }),
+  );
 
 export const toggleEquipment = async (id: string): Promise<EquipmentDto> =>
-  request<EquipmentDto>(`/api/equipment/${id}/toggle`, {
-    method: "PATCH",
-  });
+  normalizeEquipment(
+    await request<RawEquipmentDto>(`/api/equipment/${id}/toggle`, {
+      method: "PATCH",
+    }),
+  );
 
 export const deleteEquipment = async (id: string): Promise<void> =>
   request<void>(`/api/equipment/${id}`, {
@@ -585,72 +912,160 @@ export const promoteEquipmentPhoto = async (
   );
 
 export const getServices = async (params: { equipmentId?: string } = {}) => {
-  const payload = await request<ServiceDto[] | { $values?: ServiceDto[] }>(
+  const payload = await request<MaybeCollection<RawService>>(
     `/api/services${buildQuery(params)}`,
   );
-  return unwrapCollection(payload);
+  return unwrapCollection(payload).map(normalizeService);
 };
 
 export const getService = async (id: string): Promise<ServiceDto> =>
-  request<ServiceDto>(`/api/services/${id}`);
+  normalizeService(await request<RawService>(`/api/services/${id}`));
 
 export const createService = async (
   payload: CreateServicePayload,
 ): Promise<ServiceDto> =>
-  request<ServiceDto>("/api/services", {
-    method: "POST",
-    ...jsonBody(payload),
-  });
+  normalizeService(
+    await request<RawService>("/api/services", {
+      method: "POST",
+      ...jsonBody(payload),
+    }),
+  );
 
 export const updateService = async (
   id: string,
   payload: UpdateServicePayload,
 ): Promise<ServiceDto> =>
-  request<ServiceDto>(`/api/services/${id}`, {
-    method: "PUT",
-    ...jsonBody(payload),
-  });
+  normalizeService(
+    await request<RawService>(`/api/services/${id}`, {
+      method: "PUT",
+      ...jsonBody(payload),
+    }),
+  );
 
 export const deleteService = async (id: string): Promise<void> =>
   request<void>(`/api/services/${id}`, {
     method: "DELETE",
   });
 
-export const getProposals = async (): Promise<ProposalDto[]> => {
-  const payload = await request<ProposalDto[] | { $values?: ProposalDto[] }>(
-    "/api/proposals",
+export const getProposals = async (
+  params: { includeSuperseded?: boolean; clientId?: string } = {},
+): Promise<ProposalDto[]> => {
+  const payload = await request<MaybeCollection<RawProposal>>(
+    `/api/proposals${buildQuery(params)}`,
   );
-  return unwrapCollection(payload);
+  return unwrapCollection(payload).map(normalizeProposal);
 };
 
 export const getProposal = async (id: string): Promise<ProposalDto> =>
-  request<ProposalDto>(`/api/proposals/${id}`);
+  normalizeProposal(await request<RawProposal>(`/api/proposals/${id}`));
 
-export const createProposal = async (
-  payload: CreateProposalPayload,
-): Promise<ProposalDto> =>
-  request<ProposalDto>("/api/proposals", {
-    method: "POST",
-    ...jsonBody(payload),
-  });
+export const createProposal = async (payload: ProposalPayload): Promise<ProposalDto> =>
+  normalizeProposal(
+    await request<RawProposal>("/api/proposals", {
+      method: "POST",
+      ...jsonBody(payload),
+    }),
+  );
 
-export const approveProposal = async (
+export const getProposalRevisions = async (
   id: string,
-  clientId: string,
-): Promise<ProposalDto> =>
-  request<ProposalDto>(`/api/proposals/${id}/approve`, {
-    method: "POST",
-    ...jsonBody({ clientId }),
-  });
+): Promise<ProposalRevisionSummaryDto[]> => {
+  const payload = await request<MaybeCollection<ProposalRevisionSummaryDto>>(
+    `/api/proposals/${id}/revisions`,
+  );
+  return unwrapCollection(payload).sort((a, b) => a.revision - b.revision);
+};
 
-export const rejectProposal = async (
+export const createProposalRevision = async (
   id: string,
-  clientId: string,
+  payload: ProposalRevisionPayload,
 ): Promise<ProposalDto> =>
-  request<ProposalDto>(`/api/proposals/${id}/reject`, {
-    method: "POST",
-    ...jsonBody({ clientId }),
-  });
+  normalizeProposal(
+    await request<RawProposal>(`/api/proposals/${id}/revisions`, {
+      method: "POST",
+      ...jsonBody(payload),
+    }),
+  );
+
+/** Aprovação/reprovação registrada pela equipe (Comercial/Admin). O cliente usa o link público. */
+export const approveProposal = async (id: string): Promise<ProposalDto> =>
+  normalizeProposal(
+    await request<RawProposal>(`/api/proposals/${id}/approve`, { method: "POST", ...jsonBody({}) }),
+  );
+
+export const rejectProposal = async (id: string): Promise<ProposalDto> =>
+  normalizeProposal(
+    await request<RawProposal>(`/api/proposals/${id}/reject`, { method: "POST", ...jsonBody({}) }),
+  );
+
+// ---- Link público da proposta (cliente responde sem login) -------------------
+
+export interface ProposalShareLinkDto {
+  token: string;
+  expiresAt: string;
+}
+
+export interface PublicProposalServiceDto {
+  description: string;
+  deadlineDays: number;
+  unitPrice: number;
+  lineTotal: number;
+}
+
+export interface PublicProposalItemDto {
+  equipmentName: string;
+  equipmentModel: string;
+  manufacturerName: string;
+  requirement: string;
+  scope: string;
+  technologyName: string;
+  technologyDescription: string;
+  equipmentQuantity: number;
+  sampleQuantity: number;
+  subtotal: number;
+  services: PublicProposalServiceDto[];
+}
+
+export interface PublicProposalDto {
+  displayCode: string;
+  isCurrentRevision: boolean;
+  status: number | string;
+  stage: number | string;
+  createdAt: string;
+  approvedAt: string | null;
+  linkExpiresAt: string;
+  canDecide: boolean;
+  issuedBy: string;
+  notes: string;
+  client: ProposalClientSnapshotDto;
+  totalPrice: number;
+  totalEquipmentQuantity: number;
+  totalSampleQuantity: number;
+  items: PublicProposalItemDto[];
+}
+
+export const createProposalShareLink = async (id: string): Promise<ProposalShareLinkDto> =>
+  request<ProposalShareLinkDto>(`/api/proposals/${id}/share-link`, { method: "POST" });
+
+/** URL que o cliente abre (rota pública do web, fora do login). */
+export const buildPublicProposalUrl = (token: string) =>
+  `${window.location.origin}${window.location.pathname}#/p/${encodeURIComponent(token)}`;
+
+export const getPublicProposal = async (token: string): Promise<PublicProposalDto> =>
+  publicRequest<PublicProposalDto>(`/api/public/proposals/${encodeURIComponent(token)}`);
+
+export const decidePublicProposal = async (
+  token: string,
+  decision: "approve" | "reject",
+  decidedBy: string,
+): Promise<PublicProposalDto> => {
+  const response = await safeFetch(
+    `${API_BASE_URL}/api/public/proposals/${encodeURIComponent(token)}/${decision}`,
+    { method: "POST", ...jsonBody({ decidedBy }) },
+  );
+  if (!response.ok) throw new Error(await readErrorMessage(response));
+  return response.json();
+};
 
 export const deleteProposal = async (id: string): Promise<void> =>
   request<void>(`/api/proposals/${id}`, {
@@ -661,10 +1076,22 @@ export const updateProposalStage = async (
   id: string,
   stage: number,
 ): Promise<ProposalDto> =>
-  request<ProposalDto>(`/api/proposals/${id}/stage`, {
-    method: "PUT",
-    ...jsonBody({ stage }),
-  });
+  normalizeProposal(
+    await request<RawProposal>(`/api/proposals/${id}/stage`, {
+      method: "PUT",
+      ...jsonBody({ stage }),
+    }),
+  );
+
+export const getEntityVersions = async (
+  entityName: VersionedEntityName | string,
+  entityId: string,
+): Promise<EntityVersionDto[]> => {
+  const payload = await request<MaybeCollection<EntityVersionDto>>(
+    `/api/versions${buildQuery({ entityName, entityId })}`,
+  );
+  return unwrapCollection(payload).sort((a, b) => b.version - a.version);
+};
 
 export const getUsers = async (): Promise<UserDto[]> => {
   const payload = await request<UserDto[] | { $values?: UserDto[] }>("/api/users");
@@ -687,3 +1114,391 @@ export const deleteUser = async (id: string): Promise<void> =>
   request<void>(`/api/users/${id}`, {
     method: "DELETE",
   });
+
+// ---------------------------------------------------------------------------
+// Listagem gerencial, exportação e painéis por perfil
+// (docs/superpowers/specs/2026-11-05-dashboards-por-perfil.md)
+// ---------------------------------------------------------------------------
+
+/** Filtros compartilhados por /api/proposals/list, /export e /api/dashboard/{commercial,engineering}. */
+export interface ProposalFilters {
+  clientId?: string;
+  userId?: string;
+  status?: number[];
+  stage?: number[];
+  /** yyyy-MM-dd (Brasília), inclusivo. */
+  from?: string;
+  /** yyyy-MM-dd (Brasília), inclusivo. */
+  to?: string;
+  /** year (+month) tem precedência sobre from/to no backend. */
+  year?: number;
+  month?: number;
+  search?: string;
+  equipmentId?: string;
+  includeSuperseded?: boolean;
+}
+
+export const PROPOSAL_SORT_KEYS = [
+  "createdAt",
+  "client",
+  "value",
+  "status",
+  "code",
+  "delivery",
+  "quantity",
+] as const;
+
+export type ProposalSortKey = (typeof PROPOSAL_SORT_KEYS)[number];
+export type ProposalSort = ProposalSortKey | `-${ProposalSortKey}`;
+
+export const DEFAULT_PROPOSAL_SORT: ProposalSort = "-createdAt";
+
+export interface ProposalListParams extends ProposalFilters {
+  page?: number;
+  pageSize?: number;
+  sort?: ProposalSort;
+}
+
+export interface ProposalListTotalsDto {
+  count: number;
+  issued: number;
+  approved: number;
+  rejected: number;
+  totalEquipmentQuantity: number;
+  totalSampleQuantity: number;
+  engineerHours: number;
+  technicianHours: number;
+  /** Omitido para Engenheiro. */
+  totalPrice?: number;
+  /** Omitido para Engenheiro. */
+  approvedPrice?: number;
+}
+
+export interface ProposalListItemDto {
+  id: string;
+  code: string;
+  revision: number;
+  displayCode: string;
+  isCurrentRevision: boolean;
+  clientId: string;
+  clientName: string;
+  clientTradeName: string;
+  clientCnpj: string;
+  clientCity: string;
+  clientState: string;
+  contactName: string;
+  userId: string;
+  userName: string;
+  status: number;
+  stage: number;
+  createdAt: string;
+  updatedAt: string | null;
+  approvedAt: string | null;
+  itemsCount: number;
+  totalEquipmentQuantity: number;
+  totalSampleQuantity: number;
+  engineerHours: number;
+  technicianHours: number;
+  maxDeadlineDays: number;
+  /** Aprovação + maior prazo dos serviços (dias corridos). */
+  expectedDeliveryAt: string | null;
+  /** Dias desde a emissão (até a decisão, se decidida). */
+  ageDays: number;
+  /** Omitido para Engenheiro. */
+  totalPrice?: number;
+}
+
+export interface ProposalListResponseDto {
+  items: ProposalListItemDto[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+  totals: ProposalListTotalsDto;
+}
+
+export interface DashboardPeriodDto {
+  from: string | null;
+  to: string | null;
+  label: string;
+}
+
+export interface DashboardCountItemDto {
+  key: number;
+  label: string;
+  count: number;
+}
+
+export interface CommercialKpisDto {
+  totalProposals: number;
+  issued: number;
+  approved: number;
+  rejected: number;
+  /** 0–100: aprovadas / (aprovadas + reprovadas). */
+  conversionRate: number;
+  totalValue: number;
+  approvedValue: number;
+  pipelineValue: number;
+  rejectedValue: number;
+  averageTicket: number;
+  averageDaysToDecision: number;
+  activeClients: number;
+  totalEquipmentQuantity: number;
+}
+
+export interface CommercialMonthDto {
+  month: string;
+  label: string;
+  issued: number;
+  approved: number;
+  rejected: number;
+  issuedValue: number;
+  approvedValue: number;
+}
+
+export interface CommercialTopClientDto {
+  clientId: string;
+  clientName: string;
+  proposals: number;
+  approved: number;
+  conversionRate: number;
+  totalValue: number;
+  approvedValue: number;
+  lastProposalAt: string | null;
+}
+
+export interface CommercialTopEquipmentDto {
+  equipmentId: string;
+  equipmentName: string;
+  manufacturerName: string;
+  proposals: number;
+  quantity: number;
+  totalValue: number;
+}
+
+export interface CommercialFollowUpDto {
+  id: string;
+  displayCode: string;
+  clientId: string;
+  clientName: string;
+  contactName: string;
+  userName: string;
+  stage: number;
+  createdAt: string;
+  daysOpen: number;
+  totalPrice: number;
+}
+
+export interface CommercialUserPerformanceDto {
+  userId: string;
+  userName: string;
+  proposals: number;
+  approved: number;
+  rejected: number;
+  conversionRate: number;
+  totalValue: number;
+  approvedValue: number;
+}
+
+export interface CommercialDashboardDto {
+  period: DashboardPeriodDto;
+  kpis: CommercialKpisDto;
+  /** Período anterior de mesmo tamanho; null sem filtro de data. */
+  previousKpis: CommercialKpisDto | null;
+  monthly: CommercialMonthDto[];
+  byStatus: DashboardCountItemDto[];
+  byStage: DashboardCountItemDto[];
+  topClients: CommercialTopClientDto[];
+  topEquipments: CommercialTopEquipmentDto[];
+  followUps: CommercialFollowUpDto[];
+  /** Só Admin. */
+  byUser: CommercialUserPerformanceDto[] | null;
+}
+
+/** Painel de engenharia: nenhum campo monetário. */
+export interface EngineeringKpisDto {
+  openExecution: number;
+  awaitingStart: number;
+  inExecution: number;
+  overdue: number;
+  dueNext7Days: number;
+  approvedInPeriod: number;
+  completedInPeriod: number;
+  openEngineerHours: number;
+  openTechnicianHours: number;
+  openEquipmentQuantity: number;
+  openSampleQuantity: number;
+  pendingTechnicalAnalysis: number;
+}
+
+export interface EngineeringMonthDto {
+  month: string;
+  label: string;
+  approved: number;
+  engineerHours: number;
+  technicianHours: number;
+  equipmentQuantity: number;
+  sampleQuantity: number;
+}
+
+export interface EngineeringQueueItemDto {
+  id: string;
+  displayCode: string;
+  clientId: string;
+  clientName: string;
+  stage: number;
+  approvedAt: string | null;
+  expectedDeliveryAt: string | null;
+  /** Negativo = atrasada. */
+  daysRemaining: number | null;
+  itemsCount: number;
+  equipmentQuantity: number;
+  sampleQuantity: number;
+  engineerHours: number;
+  technicianHours: number;
+}
+
+export interface EngineeringTopEquipmentDto {
+  equipmentId: string;
+  equipmentName: string;
+  manufacturerName: string;
+  proposals: number;
+  quantity: number;
+  samples: number;
+}
+
+export interface EngineeringTechnologyDto {
+  technologyName: string;
+  items: number;
+  quantity: number;
+}
+
+export interface EngineeringCatalogDto {
+  activeEquipments: number;
+  inactiveEquipments: number;
+  criticalAnalyses: number;
+  analysesWithoutHours: { id: string; name: string }[];
+  equipmentsWithoutServices: { id: string; name: string }[];
+}
+
+export interface EngineeringDashboardDto {
+  period: DashboardPeriodDto;
+  kpis: EngineeringKpisDto;
+  byStage: DashboardCountItemDto[];
+  monthly: EngineeringMonthDto[];
+  queue: EngineeringQueueItemDto[];
+  topEquipments: EngineeringTopEquipmentDto[];
+  technologies: EngineeringTechnologyDto[];
+  catalog: EngineeringCatalogDto;
+}
+
+export const formatNumber = (value: number | null | undefined, maximumFractionDigits = 0) =>
+  Number(value ?? 0).toLocaleString("pt-BR", { maximumFractionDigits });
+
+export const formatPercent = (value: number | null | undefined) =>
+  `${Number(value ?? 0).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
+
+/** Formata "yyyy-MM-dd" (ou ISO com hora) como dd/MM/yyyy sem deslocar o fuso. */
+export const formatDay = (value?: string | null) => {
+  if (!value) return "-";
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  if (match && (value.length === 10 || !/[zZ]|[+-]\d{2}:?\d{2}$/.test(value))) {
+    return `${match[3]}/${match[2]}/${match[1]}`;
+  }
+  return formatDate(value);
+};
+
+export const getProposalList = async (
+  params: ProposalListParams = {},
+): Promise<ProposalListResponseDto> => {
+  const payload = await request<
+    Omit<ProposalListResponseDto, "items"> & { items?: MaybeCollection<ProposalListItemDto> }
+  >(`/api/proposals/list${buildQuery(params)}`);
+
+  return { ...payload, items: unwrapCollection(payload.items) };
+};
+
+const readDownloadFileName = (response: Response, fallback: string) => {
+  const header = response.headers.get("Content-Disposition") ?? "";
+  const encoded = /filename\*\s*=\s*(?:UTF-8'')?([^;]+)/i.exec(header);
+  if (encoded?.[1]) {
+    try {
+      return decodeURIComponent(encoded[1].trim().replace(/^"|"$/g, ""));
+    } catch {
+      // fall through to the plain filename
+    }
+  }
+  const plain = /filename\s*=\s*"?([^";]+)"?/i.exec(header);
+  return plain?.[1]?.trim() || fallback;
+};
+
+/** Baixa o CSV (Excel pt-BR) da listagem filtrada. Sem paginação. */
+export const exportProposals = async (
+  params: ProposalFilters & { sort?: ProposalSort } = {},
+): Promise<void> => {
+  const response = await authFetch(`/api/proposals/export${buildQuery(params)}`);
+
+  if (!response.ok) {
+    throw new Error(await readErrorMessage(response));
+  }
+
+  const today = new Date();
+  const pad = (value: number) => String(value).padStart(2, "0");
+  const fallback = `propostas-${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(
+    today.getDate(),
+  )}.csv`;
+  const fileName = readDownloadFileName(response, fallback);
+
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+/** Comercial e Admin. Engenheiro recebe 403 — não chamar. */
+export const getCommercialDashboard = async (
+  filters: ProposalFilters = {},
+): Promise<CommercialDashboardDto> => {
+  const payload = await request<CommercialDashboardDto>(
+    `/api/dashboard/commercial${buildQuery(filters)}`,
+  );
+
+  return {
+    ...payload,
+    monthly: unwrapCollection(payload.monthly),
+    byStatus: unwrapCollection(payload.byStatus),
+    byStage: unwrapCollection(payload.byStage),
+    topClients: unwrapCollection(payload.topClients),
+    topEquipments: unwrapCollection(payload.topEquipments),
+    followUps: unwrapCollection(payload.followUps),
+    byUser: payload.byUser ? unwrapCollection(payload.byUser) : null,
+  };
+};
+
+/** Engenheiro e Admin. Comercial recebe 403 — não chamar. */
+export const getEngineeringDashboard = async (
+  filters: ProposalFilters = {},
+): Promise<EngineeringDashboardDto> => {
+  const payload = await request<EngineeringDashboardDto>(
+    `/api/dashboard/engineering${buildQuery(filters)}`,
+  );
+
+  return {
+    ...payload,
+    byStage: unwrapCollection(payload.byStage),
+    monthly: unwrapCollection(payload.monthly),
+    queue: unwrapCollection(payload.queue),
+    topEquipments: unwrapCollection(payload.topEquipments),
+    technologies: unwrapCollection(payload.technologies),
+    catalog: {
+      ...payload.catalog,
+      analysesWithoutHours: unwrapCollection(payload.catalog?.analysesWithoutHours),
+      equipmentsWithoutServices: unwrapCollection(payload.catalog?.equipmentsWithoutServices),
+    },
+  };
+};

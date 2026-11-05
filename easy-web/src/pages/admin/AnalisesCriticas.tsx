@@ -1,9 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import AdminLayout from "@/components/AdminLayout";
 import RichTextEditor from "@/components/RichTextEditor";
+import AuditHistoryLink from "@/components/AuditHistoryLink";
+import VersionHistoryDialog from "@/components/VersionHistoryDialog";
 import { ChevronLeft, ChevronRight, Pencil, Plus, Save, Search, Trash2 } from "lucide-react";
 import {
+  AUDIT_ENTITIES,
   CriticalAnalysisDto,
+  formatHours,
+  VERSIONED_ENTITIES,
   createCriticalAnalysis,
   deleteCriticalAnalysis,
   getCriticalAnalyses,
@@ -20,7 +25,11 @@ import {
 const emptyForm = {
   title: "",
   content: "",
+  engineerHours: "0",
+  technicianHours: "0",
 };
+
+const isValidHours = (value: string) => value.trim() !== "" && Number(value) >= 0;
 
 const AnalisesCriticas = () => {
   const [analyses, setAnalyses] = useState<CriticalAnalysisDto[]>([]);
@@ -61,7 +70,12 @@ const AnalisesCriticas = () => {
     return analyses.filter((analysis) => analysis.title.toLowerCase().includes(term));
   }, [analyses, search]);
 
-  const canSubmit = form.title.trim() && form.content.trim() && !isSubmitting;
+  const canSubmit =
+    form.title.trim() &&
+    form.content.trim() &&
+    isValidHours(form.engineerHours) &&
+    isValidHours(form.technicianHours) &&
+    !isSubmitting;
 
   const openCreateForm = () => {
     setForm(emptyForm);
@@ -75,6 +89,8 @@ const AnalisesCriticas = () => {
     setForm({
       title: analysis.title,
       content: analysis.content,
+      engineerHours: String(analysis.engineerHours ?? 0),
+      technicianHours: String(analysis.technicianHours ?? 0),
     });
     setEditingAnalysisId(analysis.id);
     setIsFormOpen(true);
@@ -94,7 +110,9 @@ const AnalisesCriticas = () => {
     setErrorMessage("");
 
     if (!canSubmit) {
-      setErrorMessage("Preencha título e conteúdo da análise crítica.");
+      setErrorMessage(
+        "Preencha título, conteúdo e as horas (0 ou mais) do engenheiro e do técnico.",
+      );
       return;
     }
 
@@ -104,6 +122,8 @@ const AnalisesCriticas = () => {
       const payload = {
         title: form.title.trim(),
         content: form.content.trim(),
+        engineerHours: Number(form.engineerHours),
+        technicianHours: Number(form.technicianHours),
       };
 
       if (editingAnalysisId) {
@@ -172,9 +192,24 @@ const AnalisesCriticas = () => {
         <DialogContent className="sm:max-w-[640px]">
           <form onSubmit={handleSubmit}>
             <DialogHeader className="mb-4">
-              <DialogTitle>
-                {editingAnalysisId ? "Editar análise crítica" : "Nova análise crítica"}
-              </DialogTitle>
+              <div className="flex flex-wrap items-center justify-between gap-3 pr-6">
+                <DialogTitle>
+                  {editingAnalysisId ? "Editar análise crítica" : "Nova análise crítica"}
+                </DialogTitle>
+                {editingAnalysisId && (
+                  <div className="flex items-center gap-3">
+                    <VersionHistoryDialog
+                      entityName={VERSIONED_ENTITIES.CriticalAnalysis}
+                      entityId={editingAnalysisId}
+                      title={form.title}
+                    />
+                    <AuditHistoryLink
+                      entityName={AUDIT_ENTITIES.CriticalAnalysis}
+                      entityId={editingAnalysisId}
+                    />
+                  </div>
+                )}
+              </div>
             </DialogHeader>
 
             <div className="grid gap-4 py-2">
@@ -188,6 +223,29 @@ const AnalisesCriticas = () => {
                   placeholder="Ex: Risco elétrico padrão"
                   className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
                 />
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                {(
+                  [
+                    ["engineerHours", "Horas do engenheiro"],
+                    ["technicianHours", "Horas do técnico"],
+                  ] as const
+                ).map(([field, label]) => (
+                  <div key={field} className="flex flex-col gap-1">
+                    <label className="text-xs font-medium text-muted-foreground">{label}</label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      value={form[field]}
+                      onChange={(event) =>
+                        setForm((current) => ({ ...current, [field]: event.target.value }))
+                      }
+                      className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
+                    />
+                  </div>
+                ))}
               </div>
 
               <div className="flex flex-col gap-1">
@@ -250,13 +308,16 @@ const AnalisesCriticas = () => {
             <thead>
               <tr className="border-b border-border text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 <th className="px-6 py-4">Título</th>
+                <th className="px-6 py-4">Horas do engenheiro</th>
+                <th className="px-6 py-4">Horas do técnico</th>
+                <th className="px-6 py-4">Versão</th>
                 <th className="px-6 py-4">Ações</th>
               </tr>
             </thead>
             <tbody>
               {isLoading && (
                 <tr>
-                  <td className="px-6 py-8 text-center text-muted-foreground" colSpan={2}>
+                  <td className="px-6 py-8 text-center text-muted-foreground" colSpan={5}>
                     Carregando análises críticas...
                   </td>
                 </tr>
@@ -264,7 +325,7 @@ const AnalisesCriticas = () => {
 
               {!isLoading && filteredAnalyses.length === 0 && (
                 <tr>
-                  <td className="px-6 py-8 text-center text-muted-foreground" colSpan={2}>
+                  <td className="px-6 py-8 text-center text-muted-foreground" colSpan={5}>
                     Nenhuma análise crítica encontrada.
                   </td>
                 </tr>
@@ -277,8 +338,23 @@ const AnalisesCriticas = () => {
                     className="border-b border-border last:border-0 transition-colors hover:bg-accent/30"
                   >
                     <td className="px-6 py-4 font-medium">{analysis.title}</td>
+                    <td className="px-6 py-4 text-muted-foreground">
+                      {formatHours(analysis.engineerHours)}
+                    </td>
+                    <td className="px-6 py-4 text-muted-foreground">
+                      {formatHours(analysis.technicianHours)}
+                    </td>
+                    <td className="px-6 py-4 text-muted-foreground">
+                      {analysis.version ? `v${analysis.version}` : "-"}
+                    </td>
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-2">
+                        <VersionHistoryDialog
+                          entityName={VERSIONED_ENTITIES.CriticalAnalysis}
+                          entityId={analysis.id}
+                          title={analysis.title}
+                          iconOnly
+                        />
                         <button
                           type="button"
                           onClick={() => openEditForm(analysis)}
