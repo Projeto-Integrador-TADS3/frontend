@@ -426,6 +426,28 @@ export interface ProposalDto {
   totalSampleQuantity: number;
   items: ProposalItemDto[];
   events: ProposalEventDto[];
+  /** Quem está editando a revisão atual, se houver. */
+  editLock?: ProposalEditLockDto | null;
+}
+
+export interface ProposalEditLockDto {
+  proposalId: string;
+  code: string;
+  userId: string;
+  userName: string;
+  acquiredAt: string;
+  expiresAt: string;
+  leaseSeconds: number;
+  isMine: boolean;
+}
+
+export interface ProposalLockChangedEvent {
+  proposalId: string;
+  code: string;
+  userId: string | null;
+  userName: string | null;
+  acquiredAt: string | null;
+  expiresAt: string | null;
 }
 
 export interface ProposalRevisionSummaryDto {
@@ -987,6 +1009,51 @@ export const createProposalRevision = async (
     }),
   );
 
+export class ProposalLockedError extends Error {
+  constructor(
+    message: string,
+    readonly lock: ProposalEditLockDto | null,
+  ) {
+    super(message);
+    this.name = "ProposalLockedError";
+  }
+}
+
+/** Assume ou renova a edição da proposta. `force` só tem efeito para Admin. */
+export const acquireProposalLock = async (
+  id: string,
+  force = false,
+): Promise<ProposalEditLockDto> => {
+  const response = await authFetch(`/api/proposals/${id}/lock`, {
+    method: "POST",
+    ...jsonBody({ force }),
+  });
+  if (response.status === 409) {
+    const body = await response.json().catch(() => null);
+    throw new ProposalLockedError(
+      body?.message ?? "Outra pessoa está editando esta proposta.",
+      body?.lock ?? null,
+    );
+  }
+  if (!response.ok) {
+    throw new Error(await readErrorMessage(response));
+  }
+  return response.json();
+};
+
+export const releaseProposalLock = async (
+  id: string,
+  options: { keepalive?: boolean } = {},
+): Promise<void> => {
+  await authFetch(`/api/proposals/${id}/lock`, {
+    method: "DELETE",
+    keepalive: options.keepalive,
+  }).catch(() => undefined);
+};
+
+export const isLockActive = (lock?: ProposalEditLockDto | null, now = Date.now()) =>
+  !!lock && new Date(lock.expiresAt).getTime() > now;
+
 /** Aprovação/reprovação registrada pela equipe (Comercial/Admin). O cliente usa o link público. */
 export const approveProposal = async (id: string): Promise<ProposalDto> =>
   normalizeProposal(
@@ -1206,6 +1273,8 @@ export interface ProposalListItemDto {
   ageDays: number;
   /** Omitido para Engenheiro. */
   totalPrice?: number;
+  /** Nome de quem está editando a revisão atual. */
+  editingByUserName?: string | null;
 }
 
 export interface ProposalListResponseDto {

@@ -10,6 +10,7 @@ import {
   Download,
   FileSearch,
   Loader2,
+  Lock,
   Trash2,
 } from "lucide-react";
 import AdminLayout from "@/components/AdminLayout";
@@ -375,6 +376,15 @@ const PropostaList = () => {
                         {!item.isCurrentRevision && (
                           <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 font-sans text-[10px] font-semibold text-slate-600">
                             Substituída
+                          </span>
+                        )}
+                        {item.editingByUserName && (
+                          <span
+                            title={`${item.editingByUserName} está editando`}
+                            className="ml-2 inline-flex items-center gap-1 rounded-full bg-sky-100 px-2 py-0.5 font-sans text-[10px] font-semibold text-sky-800"
+                          >
+                            <Lock className="h-3 w-3" />
+                            {item.editingByUserName.split(" ")[0]}
                           </span>
                         )}
                       </td>

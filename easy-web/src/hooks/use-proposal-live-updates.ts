@@ -58,6 +58,11 @@ export const useProposalLiveUpdates = (enabled: boolean) => {
       invalidateProposalData(event?.clientId),
     );
 
+    connection.on("proposalLockChanged", () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.proposalRoot });
+      queryClient.invalidateQueries({ queryKey: queryKeys.proposals });
+    });
+
     // Depois de reconectar, eventos podem ter sido perdidos: atualiza tudo.
     connection.onreconnected(() => invalidateProposalData());
 

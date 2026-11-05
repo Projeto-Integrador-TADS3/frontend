@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, CheckCircle, Trash2, XCircle } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CheckCircle, Lock, Trash2, XCircle } from "lucide-react";
 import AdminLayout from "@/components/AdminLayout";
 import InfoRow from "@/components/InfoRow";
 import ProposalItemsSnapshot from "@/components/proposal/ProposalItemsSnapshot";
@@ -19,13 +19,14 @@ import {
   getProposalStageLabel,
   getProposalStatusClass,
   getProposalStatusLabel,
+  isLockActive,
   PROPOSAL_STAGE_LABELS,
   ProposalDto,
   rejectProposal,
   updateProposalStage,
 } from "@/lib/catalog";
 import { LIVE_REFETCH_INTERVAL, queryKeys } from "@/lib/query-keys";
-import { canManagePricing } from "@/lib/roles";
+import { canManagePricing, isAdmin } from "@/lib/roles";
 
 interface ProposalDetailViewProps {
   proposalId: string;
@@ -101,6 +102,9 @@ const ProposalDetailView = ({ proposalId, basePath, backTo }: ProposalDetailView
 
   const isCurrent = proposal?.isCurrentRevision ?? false;
   const isApproved = Number(proposal?.status) === 2;
+  const editLock = proposal?.editLock;
+  const lockedByOther = isLockActive(editLock) && !editLock?.isMine;
+  const lockedTitle = lockedByOther ? `${editLock?.userName} está editando esta proposta` : undefined;
   const totalPrice = money(proposal?.totalPrice);
   const client = proposal?.client;
   const contact = client?.contact;
@@ -156,6 +160,21 @@ const ProposalDetailView = ({ proposalId, basePath, backTo }: ProposalDetailView
             </div>
           )}
 
+          {lockedByOther && editLock && (
+            <div className="mb-5 flex items-start gap-3 rounded-xl border border-sky-300 bg-sky-50 p-4 text-sky-900">
+              <Lock className="mt-0.5 h-4 w-4 shrink-0" />
+              <div>
+                <p className="text-sm font-semibold">
+                  {editLock.userName} está editando esta proposta
+                </p>
+                <p className="text-xs">
+                  Desde {formatDateTime(editLock.acquiredAt)}. Revisão, aprovação, etapa e exclusão
+                  ficam bloqueadas até a edição terminar.
+                </p>
+              </div>
+            </div>
+          )}
+
           <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
             <div>
               <h1 className="font-heading text-2xl font-bold tracking-tight">
@@ -179,13 +198,16 @@ const ProposalDetailView = ({ proposalId, basePath, backTo }: ProposalDetailView
               {canManage && isCurrent && !isApproved && (
                 <ProposalRevisionDialog
                   proposal={proposal}
+                  canTakeOver={isAdmin(session?.user.role)}
+                  onBlocked={setErrorMessage}
                   onCreated={(revision) => navigate(`${basePath}/${revision.id}`)}
                 />
               )}
               {canManage && (
                 <button
                   type="button"
-                  disabled={deleteMutation.isPending}
+                  disabled={deleteMutation.isPending || lockedByOther}
+                  title={lockedTitle}
                   onClick={handleDelete}
                   className="inline-flex items-center gap-2 rounded-lg border border-destructive px-4 py-2 text-sm font-semibold text-destructive transition-colors hover:bg-destructive/10 disabled:cursor-not-allowed disabled:opacity-40"
                 >
@@ -227,7 +249,8 @@ const ProposalDetailView = ({ proposalId, basePath, backTo }: ProposalDetailView
                 <div className="flex gap-2">
                   <button
                     type="button"
-                    disabled={statusMutation.isPending}
+                    disabled={statusMutation.isPending || lockedByOther}
+                    title={lockedTitle}
                     onClick={() => statusMutation.mutate("reject")}
                     className="inline-flex items-center gap-2 rounded-lg border border-destructive px-4 py-2 text-sm font-semibold text-destructive transition-colors hover:bg-destructive/10 disabled:cursor-not-allowed disabled:opacity-50"
                   >
@@ -236,7 +259,8 @@ const ProposalDetailView = ({ proposalId, basePath, backTo }: ProposalDetailView
                   </button>
                   <button
                     type="button"
-                    disabled={statusMutation.isPending}
+                    disabled={statusMutation.isPending || lockedByOther}
+                    title={lockedTitle}
                     onClick={() => statusMutation.mutate("approve")}
                     className="inline-flex items-center gap-2 rounded-lg bg-foreground px-4 py-2 text-sm font-semibold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                   >
@@ -257,7 +281,8 @@ const ProposalDetailView = ({ proposalId, basePath, backTo }: ProposalDetailView
               {isCurrent && (
                 <select
                   value={Number(proposal.stage)}
-                  disabled={stageMutation.isPending}
+                  disabled={stageMutation.isPending || lockedByOther}
+                  title={lockedTitle}
                   onChange={(event) => stageMutation.mutate(Number(event.target.value))}
                   className="rounded-lg border border-border bg-background px-4 py-2 text-sm outline-none transition-colors focus:border-foreground disabled:cursor-not-allowed disabled:opacity-60"
                 >
