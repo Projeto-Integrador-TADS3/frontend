@@ -1116,7 +1116,7 @@ export const createProposalShareLink = async (id: string): Promise<ProposalShare
 
 /** URL que o cliente abre (rota pública do web, fora do login). */
 export const buildPublicProposalUrl = (token: string) =>
-  `${window.location.origin}${window.location.pathname}#/p/${encodeURIComponent(token)}`;
+  `${window.location.origin}/p/${encodeURIComponent(token)}`;
 
 export const getPublicProposal = async (token: string): Promise<PublicProposalDto> =>
   publicRequest<PublicProposalDto>(`/api/public/proposals/${encodeURIComponent(token)}`);

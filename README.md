@@ -22,7 +22,7 @@ O código da aplicação fica em `easy-web/`.
 | Área | Tecnologia |
 | --- | --- |
 | Base | React 18, TypeScript, Vite |
-| Roteamento | React Router DOM 6 (`HashRouter`) |
+| Roteamento | React Router DOM 6 (`BrowserRouter`) |
 | Dados | TanStack React Query 5 |
 | Tempo real | `@microsoft/signalr` |
 | Interface | Tailwind CSS, shadcn/ui, Radix UI, Lucide |
@@ -133,11 +133,10 @@ easy-web/src/
 
 ## Deploy
 
-O `Dockerfile` gera o build com Node e serve os arquivos estáticos com Nginx (`nginx.conf`). Defina `VITE_API_URL` no momento do build. Na API, inclua o domínio do front em `Cors__AllowedOrigins`.
+O `Dockerfile` gera o build com Node e serve os arquivos estáticos com Nginx (`nginx.conf`), que também encaminha `/api` e `/hubs` (WebSocket) para a API e devolve o `index.html` em qualquer outra rota. Links antigos no formato `/#/rota` são redirecionados para `/rota`. Defina `VITE_API_URL` no momento do build. Na API, inclua o domínio do front em `Cors__AllowedOrigins`.
 
 ## Limitações conhecidas
 
 - **Proposta comercial:** ainda não tem validade, condição de pagamento, impostos nem geração de PDF.
 - **Exclusões:** fabricantes, equipamentos, serviços e clientes com vínculos não podem ser excluídos. Equipamentos devem ser desativados.
-- **Roteamento:** a aplicação usa `HashRouter` (URLs com `#/`). Migrar para `BrowserRouter`, que o `nginx.conf` já suporta, permitiria adotar bibliotecas de estado na URL como o `nuqs`.
 - **Testes de interface:** os testes unitários cobrem a lógica de filtros, períodos, comparação entre períodos e permissões (`src/lib/__tests__`). Ainda não há testes de componentes ou de navegação. As regras de acesso e de valores também são validadas pelos testes ponta a ponta da API.

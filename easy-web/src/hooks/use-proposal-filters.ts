@@ -30,7 +30,7 @@ export interface SetFiltersOptions {
 }
 
 /**
- * Filters kept in the URL query string (works with HashRouter's `useSearchParams`),
+ * Filters kept in the URL query string,
  * so dashboard links are shareable and drill-downs open pre-filtered lists.
  * Changing a filter resets `page`; unrelated params (e.g. `view`, `sort`) are kept.
  */
