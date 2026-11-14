@@ -10,6 +10,7 @@ import {
   getProposalStatusClass,
   getProposalStatusLabel,
   ProposalEventDto,
+  proposalValue,
 } from "@/lib/catalog";
 import { LIVE_REFETCH_INTERVAL, queryKeys } from "@/lib/query-keys";
 
@@ -42,7 +43,7 @@ export const ProposalRevisionsPanel = ({ proposalId, basePath }: ProposalRevisio
       <ul className="space-y-2">
         {revisions.map((revision) => {
           const isViewing = revision.id === proposalId;
-          const price = money(revision.totalPrice);
+          const price = money(proposalValue(revision));
           return (
             <li key={revision.id}>
               <Link

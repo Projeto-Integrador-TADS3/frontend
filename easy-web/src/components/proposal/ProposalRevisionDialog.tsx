@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { GitBranchPlus, Lock, Save } from "lucide-react";
 import {
@@ -10,12 +10,17 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import ProposalItemsBuilder from "@/components/ProposalItemsBuilder";
+import { CommercialFields, DeliveryFields, RequestFields } from "@/components/proposal/ProposalDetailsForm";
+import { useAuth } from "@/contexts/AuthContext";
 import { useProposalEditLock } from "@/hooks/use-proposal-edit-lock";
 import {
   createProposalRevision,
+  getCertificationBodies,
   getClient,
   getEquipments,
+  getLaboratories,
   getServices,
+  getUsers,
   isLockActive,
   ProposalDto,
 } from "@/lib/catalog";
@@ -23,9 +28,25 @@ import {
   DraftProposalItem,
   draftItemsFromProposal,
   draftItemsToPayload,
+  draftTotal,
   validateDraftItems,
 } from "@/lib/proposal-draft";
+import {
+  createDetailsDraft,
+  detailsDraftFromProposal,
+  detailsDraftToPayload,
+  validateDetailsDraft,
+  type ProposalDetailsDraft,
+} from "@/lib/proposal-details-draft";
 import { queryKeys } from "@/lib/query-keys";
+import { isAdmin as isAdminRole } from "@/lib/roles";
+
+const DialogSection = ({ title, children }: { title: string; children: ReactNode }) => (
+  <section className="space-y-3">
+    <h3 className="font-heading text-sm font-semibold uppercase tracking-wide text-muted-foreground">{title}</h3>
+    {children}
+  </section>
+);
 
 interface ProposalRevisionDialogProps {
   proposal: ProposalDto;
@@ -42,6 +63,8 @@ const ProposalRevisionDialog = ({
   onBlocked,
 }: ProposalRevisionDialogProps) => {
   const queryClient = useQueryClient();
+  const { session } = useAuth();
+  const isAdmin = isAdminRole(session?.user.role);
   const editLock = useProposalEditLock(proposal.id);
   const [open, setOpen] = useState(false);
   const [opening, setOpening] = useState(false);
@@ -49,7 +72,9 @@ const ProposalRevisionDialog = ({
   const [contactId, setContactId] = useState("");
   const [notes, setNotes] = useState("");
   const [revisionReason, setRevisionReason] = useState("");
+  const [details, setDetails] = useState<ProposalDetailsDraft>(() => createDetailsDraft());
   const [errorMessage, setErrorMessage] = useState("");
+  const patchDetails = (patch: Partial<ProposalDetailsDraft>) => setDetails((current) => ({ ...current, ...patch }));
 
   const equipmentsQuery = useQuery({
     queryKey: queryKeys.catalog.equipments,
@@ -62,10 +87,31 @@ const ProposalRevisionDialog = ({
     enabled: open,
   });
   const clientQuery = useQuery({
-    queryKey: ["client", proposal.clientId],
+    queryKey: queryKeys.client(proposal.clientId),
     queryFn: () => getClient(proposal.clientId),
     enabled: open,
   });
+  // Inclui inativos para manter o laboratório/organismo atual da proposta visível.
+  const laboratoriesQuery = useQuery({
+    queryKey: queryKeys.catalog.laboratoriesAll,
+    queryFn: () => getLaboratories(true),
+    enabled: open,
+  });
+  const bodiesQuery = useQuery({
+    queryKey: queryKeys.catalog.certificationBodiesAll,
+    queryFn: () => getCertificationBodies(true),
+    enabled: open,
+  });
+  const usersQuery = useQuery({ queryKey: queryKeys.users, queryFn: getUsers, enabled: open && isAdmin });
+
+  const laboratories = useMemo(
+    () => (laboratoriesQuery.data ?? []).filter((lab) => lab.isActive || lab.id === details.laboratoryId),
+    [laboratoriesQuery.data, details.laboratoryId],
+  );
+  const certificationBodies = useMemo(
+    () => (bodiesQuery.data ?? []).filter((body) => body.isActive || body.id === details.certificationBodyId),
+    [bodiesQuery.data, details.certificationBodyId],
+  );
 
   const holder = proposal.editLock;
   const lockedByOther = isLockActive(holder) && !holder?.isMine;
@@ -89,6 +135,7 @@ const ProposalRevisionDialog = ({
       setItems(draftItemsFromProposal(proposal));
       setContactId(proposal.client?.contact?.id ?? "");
       setNotes(proposal.notes ?? "");
+      setDetails(detailsDraftFromProposal(proposal));
       setRevisionReason("");
       setErrorMessage("");
       setOpen(true);
@@ -113,6 +160,7 @@ const ProposalRevisionDialog = ({
         notes: notes.trim() || undefined,
         revisionReason: revisionReason.trim(),
         items: draftItemsToPayload(items),
+        ...detailsDraftToPayload(details, { isAdmin }),
       }),
     onSuccess: (revision) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.proposals });
@@ -136,7 +184,14 @@ const ProposalRevisionDialog = ({
       setErrorMessage("Informe o motivo da revisão.");
       return;
     }
-    const validation = validateDraftItems(items);
+    const validation =
+      validateDraftItems(items) ??
+      validateDetailsDraft(details, {
+        total,
+        activeLaboratories: laboratories.length,
+        clientDefaultTerms: clientQuery.data?.defaultPaymentTerms,
+        allowEmptyRequestedAt: !proposal.requestedAt,
+      });
     if (validation) {
       setErrorMessage(validation);
       return;
@@ -146,6 +201,8 @@ const ProposalRevisionDialog = ({
 
   const isLoading = equipmentsQuery.isLoading || servicesQuery.isLoading;
   const contacts = clientQuery.data?.contacts ?? [];
+  const serviceById = new Map((servicesQuery.data ?? []).map((service) => [service.id, service]));
+  const total = draftTotal(items, serviceById);
 
   const lockLost = !!editLock.lostMessage;
   const triggerLabel = opening
@@ -217,17 +274,48 @@ const ProposalRevisionDialog = ({
               </div>
             </div>
 
-            {isLoading ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">Carregando catálogo...</p>
-            ) : (
-              <ProposalItemsBuilder
-                items={items}
-                onChange={setItems}
-                equipments={equipmentsQuery.data ?? []}
-                services={servicesQuery.data ?? []}
+            <DialogSection title="Solicitação">
+              <RequestFields
+                draft={details}
+                onChange={patchDetails}
+                laboratories={laboratories}
+                certificationBodies={certificationBodies}
                 disabled={mutation.isPending}
               />
-            )}
+            </DialogSection>
+
+            <DialogSection title="Itens">
+              {isLoading ? (
+                <p className="py-6 text-center text-sm text-muted-foreground">Carregando catálogo...</p>
+              ) : (
+                <ProposalItemsBuilder
+                  items={items}
+                  onChange={setItems}
+                  equipments={equipmentsQuery.data ?? []}
+                  services={servicesQuery.data ?? []}
+                  disabled={mutation.isPending}
+                />
+              )}
+            </DialogSection>
+
+            <DialogSection title="Entrega">
+              <DeliveryFields key={open ? proposal.id : "closed"} draft={details} onChange={patchDetails} disabled={mutation.isPending} />
+            </DialogSection>
+
+            <DialogSection title="Condições comerciais">
+              <CommercialFields
+                draft={details}
+                onChange={patchDetails}
+                total={total}
+                clientId={proposal.clientId}
+                clientDefaultTerms={clientQuery.data?.defaultPaymentTerms}
+                isAdmin={isAdmin}
+                users={usersQuery.data ?? []}
+                currentUserId={session?.user.id}
+                currentUserName={session?.user.name}
+                disabled={mutation.isPending}
+              />
+            </DialogSection>
 
             {lockLost && (
               <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">

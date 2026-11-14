@@ -203,6 +203,8 @@ export interface ClientDto {
   address: string;
   fullAddress: string;
   notes: string;
+  /** Condição de pagamento padrão. Omitida para quem não vê valores. */
+  defaultPaymentTerms?: string;
   contacts: ContactDto[];
   version?: number;
   createdAt?: string;
@@ -258,6 +260,7 @@ export interface CreateClientPayload {
   state?: string;
   address?: string;
   notes?: string;
+  defaultPaymentTerms?: string;
   contacts: ContactPayload[];
 }
 
@@ -290,6 +293,7 @@ export interface ClientProposalSummaryDto {
   totalEquipmentQuantity: number;
   totalSampleQuantity: number;
   totalPrice?: number;
+  finalPrice?: number;
 }
 
 export interface ClientOverviewDto {
@@ -424,6 +428,27 @@ export interface ProposalDto {
   totalPrice?: number;
   totalEquipmentQuantity: number;
   totalSampleQuantity: number;
+  laboratoryId?: string | null;
+  laboratoryName?: string;
+  /** yyyy-MM-dd. Propostas antigas: null. */
+  requestedAt?: string | null;
+  /** Dias entre a solicitação e a emissão. */
+  responseDays?: number | null;
+  language?: number;
+  resultLanguage?: number;
+  certificationBody?: ProposalCertificationBodyDto | null;
+  deliverables?: number[];
+  /** Campos comerciais: omitidos para Engenheiro. */
+  internalValue?: number;
+  subcontractedValue?: number;
+  discountType?: number;
+  discountValue?: number;
+  discountAmount?: number;
+  finalPrice?: number;
+  paymentMethod?: number | null;
+  installments?: number | null;
+  paymentNotes?: string;
+  paymentTermsText?: string;
   items: ProposalItemDto[];
   events: ProposalEventDto[];
   /** Quem está editando a revisão atual, se houver. */
@@ -462,6 +487,7 @@ export interface ProposalRevisionSummaryDto {
   userName: string;
   supersededAt: string | null;
   totalPrice?: number;
+  finalPrice?: number;
 }
 
 export interface ProposalItemPayload {
@@ -472,20 +498,117 @@ export interface ProposalItemPayload {
   serviceIds: string[];
 }
 
-export interface ProposalPayload {
+export interface ProposalCertificationBodyPayload {
+  id: string;
+  contactName?: string;
+  contactEmail?: string;
+  contactPhone?: string;
+  reference?: string;
+}
+
+/** Solicitação, entrega e condições comerciais. Na revisão, campo ausente herda da revisão atual. */
+export interface ProposalDetailsPayload {
+  userId?: string;
+  laboratoryId?: string;
+  /** yyyy-MM-dd. */
+  requestedAt?: string;
+  language?: number;
+  resultLanguage?: number;
+  /** null remove o organismo. */
+  certificationBody?: ProposalCertificationBodyPayload | null;
+  deliverables?: number[];
+  discountType?: number;
+  discountValue?: number;
+  paymentMethod?: number;
+  installments?: number;
+  paymentNotes?: string;
+}
+
+export interface ProposalPayload extends ProposalDetailsPayload {
   clientId: string;
   contactId?: string;
   notes?: string;
   items: ProposalItemPayload[];
 }
 
-export interface ProposalRevisionPayload {
+export interface ProposalRevisionPayload extends ProposalDetailsPayload {
   clientId?: string;
   contactId?: string;
   notes?: string;
   revisionReason: string;
   items: ProposalItemPayload[];
 }
+
+export interface ProposalCertificationBodyDto {
+  id: string;
+  name: string;
+  type: number;
+  contactName: string;
+  contactEmail: string;
+  contactPhone: string;
+  reference: string;
+}
+
+export interface LaboratoryDto {
+  id: string;
+  name: string;
+  isActive: boolean;
+}
+
+export interface SaveLaboratoryPayload {
+  name: string;
+  isActive: boolean;
+}
+
+export interface CertificationBodyDto {
+  id: string;
+  name: string;
+  type: number;
+  email: string;
+  phone: string;
+  isActive: boolean;
+  version: number;
+  createdAt: string;
+  updatedAt: string | null;
+}
+
+export interface SaveCertificationBodyPayload {
+  name: string;
+  type: number;
+  email?: string;
+  phone?: string;
+  isActive: boolean;
+}
+
+export const PROPOSAL_LANGUAGE = { Portugues: 1, Ingles: 2 } as const;
+export const PROPOSAL_LANGUAGE_LABELS: Record<number, string> = { 1: "Português", 2: "Inglês" };
+
+export const DELIVERABLE_TYPE = { CertificadoCalibracao: 1, CertificadoEnsaio: 2, SeloAnatel: 3 } as const;
+export const DELIVERABLE_LABELS: Record<number, string> = {
+  1: "Certificado de calibração",
+  2: "Certificado de ensaio",
+  3: "Selo Anatel",
+};
+export const DELIVERABLE_SHORT_LABELS: Record<number, string> = {
+  1: "Calibração",
+  2: "Ensaio",
+  3: "Anatel",
+};
+
+export const DISCOUNT_TYPE = { Percentual: 1, Valor: 2 } as const;
+
+export const PAYMENT_METHOD = { ConformeCadastro: 1, AVista: 2, Parcelado: 3 } as const;
+export const PAYMENT_METHOD_LABELS: Record<number, string> = {
+  1: "Conforme cadastro do cliente",
+  2: "À vista",
+  3: "Parcelado",
+};
+
+export const CERTIFICATION_BODY_TYPE = { OCD: 1, OCP: 2, Outro: 3 } as const;
+export const CERTIFICATION_BODY_TYPE_LABELS: Record<number, string> = { 1: "OCD", 2: "OCP", 3: "Outro" };
+
+export const getDeliverableLabels = (deliverables?: number[] | null) =>
+  (deliverables ?? []).map((value) => DELIVERABLE_LABELS[value] ?? String(value));
 
 export type ProposalLiveAction = "created" | "revised" | "status" | "stage" | "deleted";
 
@@ -506,6 +629,7 @@ export const VERSIONED_ENTITIES = {
   CriticalAnalysis: "CriticalAnalysis",
   Client: "Client",
   Manufacturer: "Manufacturer",
+  CertificationBody: "CertificationBody",
 } as const;
 
 export type VersionedEntityName = (typeof VERSIONED_ENTITIES)[keyof typeof VERSIONED_ENTITIES];
@@ -560,6 +684,13 @@ export const getProposalStageLabel = (stage: number | string) => {
   const numericStage = Number(stage);
   return PROPOSAL_STAGE_LABELS[numericStage] ?? String(stage);
 };
+
+/** Serviço subcontratado (Externo). A API pode mandar o número ou o nome. */
+export const isExternalService = (type: number | string | undefined) => Number(type) === 2 || type === "Externo";
+
+/** Valor que vale para o cliente: o final (com desconto) quando veio, senão o cheio. */
+export const proposalValue = (proposal: { finalPrice?: number | null; totalPrice?: number | null } | null | undefined) =>
+  proposal?.finalPrice ?? proposal?.totalPrice ?? undefined;
 
 export const getServiceTypeLabel = (type: number | string) => {
   const numericType = Number(type);
@@ -815,6 +946,41 @@ export const deleteManufacturer = async (id: string): Promise<void> =>
   request<void>(`/api/manufacturers/${id}`, {
     method: "DELETE",
   });
+
+export const getLaboratories = async (includeInactive = false): Promise<LaboratoryDto[]> =>
+  unwrapCollection(
+    await request<MaybeCollection<LaboratoryDto>>(`/api/laboratories${buildQuery({ includeInactive: includeInactive || undefined })}`),
+  );
+
+export const createLaboratory = async (payload: SaveLaboratoryPayload): Promise<LaboratoryDto> =>
+  request<LaboratoryDto>("/api/laboratories", { method: "POST", ...jsonBody(payload) });
+
+export const updateLaboratory = async (id: string, payload: SaveLaboratoryPayload): Promise<LaboratoryDto> =>
+  request<LaboratoryDto>(`/api/laboratories/${id}`, { method: "PUT", ...jsonBody(payload) });
+
+export const deleteLaboratory = async (id: string): Promise<void> =>
+  request<void>(`/api/laboratories/${id}`, { method: "DELETE" });
+
+export const getCertificationBodies = async (includeInactive = false): Promise<CertificationBodyDto[]> =>
+  unwrapCollection(
+    await request<MaybeCollection<CertificationBodyDto>>(
+      `/api/certification-bodies${buildQuery({ includeInactive: includeInactive || undefined })}`,
+    ),
+  );
+
+export const createCertificationBody = async (
+  payload: SaveCertificationBodyPayload,
+): Promise<CertificationBodyDto> =>
+  request<CertificationBodyDto>("/api/certification-bodies", { method: "POST", ...jsonBody(payload) });
+
+export const updateCertificationBody = async (
+  id: string,
+  payload: SaveCertificationBodyPayload,
+): Promise<CertificationBodyDto> =>
+  request<CertificationBodyDto>(`/api/certification-bodies/${id}`, { method: "PUT", ...jsonBody(payload) });
+
+export const deleteCertificationBody = async (id: string): Promise<void> =>
+  request<void>(`/api/certification-bodies/${id}`, { method: "DELETE" });
 
 export const getCriticalAnalyses = async (): Promise<CriticalAnalysisDto[]> => {
   const payload = await request<CriticalAnalysisDto[] | { $values?: CriticalAnalysisDto[] }>(
@@ -1106,8 +1272,18 @@ export interface PublicProposalDto {
   notes: string;
   client: ProposalClientSnapshotDto;
   totalPrice: number;
+  discountAmount?: number;
+  finalPrice?: number;
+  paymentTermsText?: string;
   totalEquipmentQuantity: number;
   totalSampleQuantity: number;
+  laboratoryName?: string;
+  requestedAt?: string | null;
+  language?: number;
+  resultLanguage?: number;
+  deliverables?: number[];
+  certificationBodyName?: string;
+  certificationBodyReference?: string;
   items: PublicProposalItemDto[];
 }
 
@@ -1202,6 +1378,10 @@ export interface ProposalFilters {
   month?: number;
   search?: string;
   equipmentId?: string;
+  laboratoryId?: string;
+  certificationBodyId?: string;
+  /** Propostas que têm todos os entregáveis informados. */
+  deliverable?: number[];
   includeSuperseded?: boolean;
 }
 
@@ -1235,9 +1415,11 @@ export interface ProposalListTotalsDto {
   totalSampleQuantity: number;
   engineerHours: number;
   technicianHours: number;
-  /** Omitido para Engenheiro. */
+  /** Omitido para Engenheiro. Soma dos valores cheios. */
   totalPrice?: number;
-  /** Omitido para Engenheiro. */
+  /** Omitido para Engenheiro. Soma dos valores finais (com desconto). */
+  finalPrice?: number;
+  /** Omitido para Engenheiro. Soma dos valores finais das aprovadas. */
   approvedPrice?: number;
 }
 
@@ -1271,8 +1453,15 @@ export interface ProposalListItemDto {
   expectedDeliveryAt: string | null;
   /** Dias desde a emissão (até a decisão, se decidida). */
   ageDays: number;
+  laboratoryName?: string;
+  certificationBodyName?: string;
+  deliverables?: number[];
+  requestedAt?: string | null;
+  responseDays?: number | null;
   /** Omitido para Engenheiro. */
   totalPrice?: number;
+  /** Omitido para Engenheiro. Valor com desconto. */
+  finalPrice?: number;
   /** Nome de quem está editando a revisão atual. */
   editingByUserName?: string | null;
 }
@@ -1311,6 +1500,8 @@ export interface CommercialKpisDto {
   rejectedValue: number;
   averageTicket: number;
   averageDaysToDecision: number;
+  /** Média de dias entre solicitação e emissão; null sem dados. */
+  averageResponseDays?: number | null;
   activeClients: number;
   totalEquipmentQuantity: number;
 }
@@ -1355,7 +1546,10 @@ export interface CommercialFollowUpDto {
   stage: number;
   createdAt: string;
   daysOpen: number;
+  /** Valor cheio. */
   totalPrice: number;
+  /** Valor com desconto. */
+  finalPrice?: number;
 }
 
 export interface CommercialUserPerformanceDto {
@@ -1425,6 +1619,7 @@ export interface EngineeringQueueItemDto {
   sampleQuantity: number;
   engineerHours: number;
   technicianHours: number;
+  deliverables?: number[];
 }
 
 export interface EngineeringTopEquipmentDto {

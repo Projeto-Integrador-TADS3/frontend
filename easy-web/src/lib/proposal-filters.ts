@@ -7,7 +7,10 @@ import {
 } from "date-fns";
 import {
   DEFAULT_PROPOSAL_SORT,
+  DELIVERABLE_TYPE,
   PROPOSAL_SORT_KEYS,
+  PROPOSAL_STAGE_LABELS,
+  PROPOSAL_STATUS_LABELS,
   type ProposalFilters,
   type ProposalSort,
 } from "@/lib/catalog";
@@ -70,6 +73,9 @@ export type FilterField =
   | "stage"
   | "search"
   | "superseded"
+  | "laboratory"
+  | "certificationBody"
+  | "deliverable"
   /** No control in the bar: only set by drill-down links, shown as a removable chip. */
   | "equipment";
 
@@ -83,6 +89,9 @@ export const LIST_FIELDS: FilterField[] = [
   "stage",
   "search",
   "superseded",
+  "laboratory",
+  "certificationBody",
+  "deliverable",
   "equipment",
 ];
 
@@ -98,6 +107,10 @@ export interface ProposalFilterState {
   userId?: string;
   /** No UI control; set by drill-downs (e.g. top equipments) and removable as a chip. */
   equipmentId?: string;
+  laboratoryId?: string;
+  certificationBodyId?: string;
+  /** Entregáveis exigidos (a proposta precisa ter todos). */
+  deliverable: number[];
   status: number[];
   stage: number[];
   search: string;
@@ -114,6 +127,9 @@ export const FILTER_PARAM_KEYS = [
   "clientId",
   "userId",
   "equipmentId",
+  "laboratoryId",
+  "certificationBodyId",
+  "deliverable",
   "status",
   "stage",
   "search",
@@ -122,6 +138,7 @@ export const FILTER_PARAM_KEYS = [
 
 export const emptyFilterState = (period: PeriodPreset): ProposalFilterState => ({
   period,
+  deliverable: [],
   status: [],
   stage: [],
   search: "",
@@ -177,8 +194,11 @@ export const parseFilterState = (
     clientId: params.get("clientId") || undefined,
     userId: params.get("userId") || undefined,
     equipmentId: params.get("equipmentId") || undefined,
-    status: readIntList(params.getAll("status"), [1, 2, 3]),
-    stage: readIntList(params.getAll("stage"), [1, 2, 3, 4]),
+    laboratoryId: params.get("laboratoryId") || undefined,
+    certificationBodyId: params.get("certificationBodyId") || undefined,
+    deliverable: readIntList(params.getAll("deliverable"), Object.values(DELIVERABLE_TYPE)),
+    status: readIntList(params.getAll("status"), Object.keys(PROPOSAL_STATUS_LABELS).map(Number)),
+    stage: readIntList(params.getAll("stage"), Object.keys(PROPOSAL_STAGE_LABELS).map(Number)),
     search: params.get("search") ?? "",
     includeSuperseded: params.get("includeSuperseded") === "true",
   };
@@ -205,6 +225,9 @@ export const writeFilterState = (
   if (state.clientId) params.set("clientId", state.clientId);
   if (state.userId) params.set("userId", state.userId);
   if (state.equipmentId) params.set("equipmentId", state.equipmentId);
+  if (state.laboratoryId) params.set("laboratoryId", state.laboratoryId);
+  if (state.certificationBodyId) params.set("certificationBodyId", state.certificationBodyId);
+  (state.deliverable ?? []).forEach((value) => params.append("deliverable", String(value)));
   state.status.forEach((value) => params.append("status", String(value)));
   state.stage.forEach((value) => params.append("stage", String(value)));
   if (state.search.trim()) params.set("search", state.search.trim());
@@ -263,6 +286,10 @@ export const toApiFilters = (
   if (has("search") && state.search.trim()) filters.search = state.search.trim();
   if (has("superseded") && state.includeSuperseded) filters.includeSuperseded = true;
   if (has("equipment") && state.equipmentId) filters.equipmentId = state.equipmentId;
+  if (has("laboratory") && state.laboratoryId) filters.laboratoryId = state.laboratoryId;
+  if (has("certificationBody") && state.certificationBodyId)
+    filters.certificationBodyId = state.certificationBodyId;
+  if (has("deliverable") && state.deliverable?.length) filters.deliverable = state.deliverable;
 
   return filters;
 };
@@ -279,6 +306,9 @@ export const hasActiveFilters = (
     (has("user") && Boolean(state.userId)) ||
     (has("status") && state.status.length > 0) ||
     (has("equipment") && Boolean(state.equipmentId)) ||
+    (has("laboratory") && Boolean(state.laboratoryId)) ||
+    (has("certificationBody") && Boolean(state.certificationBodyId)) ||
+    (has("deliverable") && (state.deliverable?.length ?? 0) > 0) ||
     (has("stage") && state.stage.length > 0) ||
     (has("search") && Boolean(state.search.trim())) ||
     (has("superseded") && state.includeSuperseded)

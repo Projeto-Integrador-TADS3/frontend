@@ -4,6 +4,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle, XCircle } from "lucide-react";
 import {
   decidePublicProposal,
+  getDeliverableLabels,
+  PROPOSAL_LANGUAGE_LABELS,
+  proposalValue,
   formatCurrency,
   formatDate,
   getProposalStatusClass,
@@ -34,6 +37,9 @@ const PropostaPublica = () => {
   });
 
   const proposal = proposalQuery.data;
+  const resultLanguageLabel = (
+    PROPOSAL_LANGUAGE_LABELS[Number(proposal?.resultLanguage ?? proposal?.language ?? 1)] ?? ""
+  ).toLowerCase();
 
   return (
     <div className="min-h-screen bg-[#F6F7F7] px-4 py-8 sm:px-6">
@@ -104,6 +110,26 @@ const PropostaPublica = () => {
                     <p className="text-xs text-muted-foreground">{proposal.client.fullAddress}</p>
                   )}
                 </div>
+                {proposal.certificationBodyName && (
+                  <div>
+                    <p className="text-xs text-muted-foreground">Solicitada via</p>
+                    <p className="font-medium">{proposal.certificationBodyName}</p>
+                    {proposal.certificationBodyReference && (
+                      <p className="text-xs text-muted-foreground">Referência: {proposal.certificationBodyReference}</p>
+                    )}
+                  </div>
+                )}
+                {(proposal.deliverables ?? []).length > 0 && (
+                  <div>
+                    <p className="text-xs text-muted-foreground">Você recebe</p>
+                    <p className="font-medium">{getDeliverableLabels(proposal.deliverables).join(", ")}</p>
+                    <p className="text-xs text-muted-foreground">Resultado em {resultLanguageLabel}</p>
+                  </div>
+                )}
+                <div>
+                  <p className="text-xs text-muted-foreground">Idioma da proposta</p>
+                  <p className="font-medium">{PROPOSAL_LANGUAGE_LABELS[Number(proposal.language ?? 1)]}</p>
+                </div>
                 {proposal.client.contact && (
                   <div>
                     <p className="text-xs text-muted-foreground">Contato</p>
@@ -172,11 +198,24 @@ const PropostaPublica = () => {
             <section className="rounded-xl border border-border bg-card p-6">
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
+                  {(proposal.discountAmount ?? 0) > 0 && (
+                    <p className="text-sm text-muted-foreground">
+                      Subtotal {formatCurrency(proposal.totalPrice)} · desconto − {formatCurrency(proposal.discountAmount ?? 0)}
+                    </p>
+                  )}
                   <p className="text-xs text-muted-foreground">Valor total</p>
-                  <p className="font-heading text-2xl font-bold">{formatCurrency(proposal.totalPrice)}</p>
+                  <p className="font-heading text-2xl font-bold">
+                    {formatCurrency(proposalValue(proposal) ?? 0)}
+                  </p>
                   <p className="text-xs text-muted-foreground">
                     {proposal.totalEquipmentQuantity} equipamento(s) · {proposal.totalSampleQuantity} amostra(s)
                   </p>
+                  {proposal.paymentTermsText && (
+                    <p className="mt-2 text-sm">
+                      <span className="text-muted-foreground">Pagamento: </span>
+                      {proposal.paymentTermsText}
+                    </p>
+                  )}
                 </div>
                 {proposal.notes && (
                   <p className="max-w-md text-sm text-muted-foreground">

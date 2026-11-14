@@ -19,6 +19,7 @@ import {
   getProposalStatusClass,
   getProposalStatusLabel,
   VERSIONED_ENTITIES,
+  proposalValue,
 } from "@/lib/catalog";
 import { proposalListHref } from "@/lib/proposal-filters";
 import { LIVE_REFETCH_INTERVAL, queryKeys } from "@/lib/query-keys";
@@ -166,6 +167,9 @@ const ClienteDetalhes = () => {
                   <InfoRow label="Telefone" value={client.phone} />
                   <InfoRow label="Site" value={client.website} />
                   <InfoRow label="Segmento" value={client.segment} />
+                  {canSeePrices && (
+                    <InfoRow label="Condição de pagamento" value={client.defaultPaymentTerms || "Não definida"} />
+                  )}
                 </dl>
               </div>
 
@@ -282,7 +286,7 @@ const ClienteDetalhes = () => {
                           </td>
                           {canSeePrices && (
                             <td className="px-6 py-3 text-right font-medium">
-                              {money(proposal.totalPrice) ?? ""}
+                              {money(proposalValue(proposal)) ?? ""}
                             </td>
                           )}
                         </tr>

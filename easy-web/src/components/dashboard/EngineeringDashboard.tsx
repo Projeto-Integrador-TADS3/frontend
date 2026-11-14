@@ -39,6 +39,7 @@ import {
   thClass,
 } from "@/components/dashboard/DashboardUI";
 import ProposalFiltersBar from "@/components/filters/ProposalFiltersBar";
+import DeliverableChips from "@/components/proposal/DeliverableChips";
 import { useAuth } from "@/contexts/AuthContext";
 import { useProposalFilters } from "@/hooks/use-proposal-filters";
 import {
@@ -497,7 +498,10 @@ const QueuePanel = ({ queue, moreHref }: { queue: EngineeringQueueItemDto[]; mor
                         {item.displayCode}
                       </Link>
                     </td>
-                    <td className={cn(tdClass, "max-w-[220px] truncate font-medium")}>{item.clientName}</td>
+                    <td className={cn(tdClass, "max-w-[220px]")}>
+                      <p className="truncate font-medium">{item.clientName}</p>
+                      <DeliverableChips deliverables={item.deliverables} className="mt-1" />
+                    </td>
                     <td className={cn(tdClass, "whitespace-nowrap text-muted-foreground")}>
                       {getProposalStageLabel(item.stage)}
                     </td>

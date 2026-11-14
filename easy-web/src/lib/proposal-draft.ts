@@ -1,4 +1,4 @@
-import type { ProposalDto, ProposalItemPayload, ServiceDto } from "@/lib/catalog";
+import { isExternalService, type ProposalDto, type ProposalItemPayload, type ServiceDto } from "@/lib/catalog";
 
 export interface DraftProposalItem {
   key: string;
@@ -57,28 +57,31 @@ export const findDuplicateKeys = (items: DraftProposalItem[]) => {
   return duplicates;
 };
 
-export const validateDraftItems = (items: DraftProposalItem[]): string | null => {
-  if (items.length === 0) {
-    return "Adicione ao menos um item à proposta.";
-  }
-
-  for (const [index, item] of items.entries()) {
-    const label = `Item ${index + 1}`;
-    if (!item.equipmentId) return `${label}: selecione o equipamento.`;
-    if (!item.technologyId) return `${label}: selecione a tecnologia.`;
-    const quantity = toInt(item.equipmentQuantity);
-    if (!(quantity >= 1)) return `${label}: a quantidade de equipamentos deve ser no mínimo 1.`;
-    const samples = toInt(item.sampleQuantity);
-    if (!(samples >= 0)) return `${label}: a quantidade de amostras deve ser 0 ou mais.`;
-    if (item.serviceIds.length === 0) return `${label}: selecione ao menos um serviço.`;
-  }
-
-  if (findDuplicateKeys(items).size > 0) {
-    return "O mesmo equipamento com a mesma tecnologia foi adicionado mais de uma vez. Escolha outra tecnologia ou remova o item repetido.";
-  }
-
+const itemIssue = (item: DraftProposalItem, index: number): string | null => {
+  const label = `Item ${index + 1}`;
+  if (!item.equipmentId) return `${label}: selecione o equipamento.`;
+  if (!item.technologyId) return `${label}: selecione a tecnologia.`;
+  const quantity = toInt(item.equipmentQuantity);
+  if (!(quantity >= 1)) return `${label}: a quantidade de equipamentos deve ser no mínimo 1.`;
+  const samples = toInt(item.sampleQuantity);
+  if (!(samples >= 0)) return `${label}: a quantidade de amostras deve ser 0 ou mais.`;
+  if (item.serviceIds.length === 0) return `${label}: selecione ao menos um serviço.`;
   return null;
 };
+
+/** Todas as pendências dos itens (a primeira de cada item). */
+export const listDraftItemIssues = (items: DraftProposalItem[]): string[] => {
+  if (items.length === 0) return ["Adicione ao menos um item à proposta."];
+  const issues = items.map(itemIssue).filter((issue): issue is string => issue !== null);
+  if (findDuplicateKeys(items).size > 0) {
+    issues.push(
+      "O mesmo equipamento com a mesma tecnologia foi adicionado mais de uma vez. Escolha outra tecnologia ou remova o item repetido.",
+    );
+  }
+  return issues;
+};
+
+export const validateDraftItems = (items: DraftProposalItem[]): string | null => listDraftItemIssues(items)[0] ?? null;
 
 export const draftItemsToPayload = (items: DraftProposalItem[]): ProposalItemPayload[] =>
   items.map((item) => ({
@@ -103,4 +106,35 @@ export const draftItemSubtotal = (
     sum += price;
   }
   return sum * quantity;
+};
+
+/** Valor interno × subcontratado (serviços Externo); null quando algum preço não veio. */
+export const draftTotalsByType = (
+  items: DraftProposalItem[],
+  serviceById: Map<string, ServiceDto>,
+): { internal: number; subcontracted: number } | null => {
+  let internal = 0;
+  let subcontracted = 0;
+  for (const item of items) {
+    const quantity = toInt(item.equipmentQuantity);
+    if (!(quantity >= 1)) return null;
+    for (const serviceId of item.serviceIds) {
+      const service = serviceById.get(serviceId);
+      if (typeof service?.price !== "number") return null;
+      if (isExternalService(service.type)) subcontracted += service.price * quantity;
+      else internal += service.price * quantity;
+    }
+  }
+  return { internal, subcontracted };
+};
+
+/** Total cheio do rascunho; null enquanto algum item não tem preço calculável. */
+export const draftTotal = (items: DraftProposalItem[], serviceById: Map<string, ServiceDto>): number | null => {
+  let total = 0;
+  for (const item of items) {
+    const subtotal = draftItemSubtotal(item, serviceById);
+    if (subtotal === null) return null;
+    total += subtotal;
+  }
+  return total;
 };

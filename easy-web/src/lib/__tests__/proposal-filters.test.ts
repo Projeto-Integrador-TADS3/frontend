@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   describePeriod,
   emptyFilterState,
+  hasActiveFilters,
   isProposalSort,
   lastMonths,
   parseFilterState,
@@ -66,6 +67,9 @@ describe("writeFilterState", () => {
       stage: [3],
       search: "atlas",
       includeSuperseded: true,
+      laboratoryId: "lab-1",
+      certificationBodyId: "ocd-1",
+      deliverable: [1, 3],
     };
     const written = writeFilterState(new URLSearchParams(), original, "all");
     expect(parseFilterState(written, "all")).toEqual(original);
@@ -90,6 +94,45 @@ describe("writeFilterState", () => {
       "all",
     );
     expect(written.get("period")).toBe("last-3-months");
+  });
+});
+
+describe("filtros da planilha (laboratório, organismo, entregáveis)", () => {
+  it("lê entregáveis repetidos, sem duplicatas, ignorando inválidos", () => {
+    const state = parseFilterState(params("deliverable=3&deliverable=1&deliverable=3&deliverable=7"), "all");
+    expect(state.deliverable).toEqual([1, 3]);
+  });
+
+  it("grava entregáveis como chave repetida", () => {
+    const written = writeFilterState(
+      new URLSearchParams(),
+      { ...emptyFilterState("all"), deliverable: [2, 3], laboratoryId: "lab-1" },
+      "all",
+    );
+    expect(written.getAll("deliverable")).toEqual(["2", "3"]);
+    expect(written.get("laboratoryId")).toBe("lab-1");
+  });
+
+  it("só envia os filtros novos para a listagem", () => {
+    const state = {
+      ...emptyFilterState("all"),
+      laboratoryId: "lab-1",
+      certificationBodyId: "ocd-1",
+      deliverable: [1],
+    };
+    expect(toApiFilters(state, LIST_FIELDS)).toMatchObject({
+      laboratoryId: "lab-1",
+      certificationBodyId: "ocd-1",
+      deliverable: [1],
+    });
+    const engineering = toApiFilters(state, DASHBOARD_ENGINEERING_FIELDS);
+    expect(engineering.laboratoryId).toBeUndefined();
+    expect(engineering.deliverable).toBeUndefined();
+  });
+
+  it("conta os filtros novos como filtro ativo", () => {
+    expect(hasActiveFilters({ ...emptyFilterState("all"), deliverable: [3] }, LIST_FIELDS, "all")).toBe(true);
+    expect(hasActiveFilters(emptyFilterState("all"), LIST_FIELDS, "all")).toBe(false);
   });
 });
 

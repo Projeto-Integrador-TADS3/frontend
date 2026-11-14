@@ -11,6 +11,7 @@ import {
   ListFilter,
   Percent,
   Receipt,
+  Timer,
   TrendingUp,
 } from "lucide-react";
 import {
@@ -49,6 +50,7 @@ import {
   getCommercialDashboard,
   getProposalStageLabel,
   type CommercialDashboardDto,
+  proposalValue,
 } from "@/lib/catalog";
 import {
   CHART_COLORS,
@@ -290,7 +292,7 @@ const CommercialKpis = ({
   const decided = kpis.approved + kpis.rejected;
 
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
       <KpiCard
         label="Propostas"
         value={formatNumber(kpis.totalProposals)}
@@ -350,6 +352,22 @@ const CommercialKpis = ({
         iconClass="bg-orange-50 text-orange-600"
         hint="Da emissão até aprovação ou reprovação"
         delta={computeDelta(kpis.averageDaysToDecision, prev?.averageDaysToDecision, { invert: true })}
+      />
+      <KpiCard
+        label="Tempo de resposta"
+        value={
+          typeof kpis.averageResponseDays === "number"
+            ? `${formatNumber(kpis.averageResponseDays, 1)} dias`
+            : "—"
+        }
+        icon={Timer}
+        iconClass="bg-sky-50 text-sky-600"
+        hint={
+          typeof kpis.averageResponseDays === "number"
+            ? "Da solicitação do cliente até a emissão"
+            : "Sem data de solicitação no período"
+        }
+        delta={computeDelta(kpis.averageResponseDays, prev?.averageResponseDays, { invert: true })}
       />
       <KpiCard
         label="Clientes ativos"
@@ -552,7 +570,7 @@ const FollowUpsPanel = ({ data, money }: { data: CommercialDashboardDto; money: 
                     </span>
                   </td>
                   <td className={cn(tdClass, "whitespace-nowrap text-right font-medium tabular-nums")}>
-                    {money(item.totalPrice) ?? "-"}
+                    {money(proposalValue(item)) ?? "-"}
                   </td>
                 </tr>
               ))}

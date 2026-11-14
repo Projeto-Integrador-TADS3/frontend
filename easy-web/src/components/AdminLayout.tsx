@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { NavLink } from "@/components/NavLink";
-import { Search, HelpCircle, LayoutDashboard, FileText, Users, Monitor, LogOut, Factory, Wrench, ShieldAlert, History } from "lucide-react";
+import { Search, HelpCircle, LayoutDashboard, FileText, Users, Monitor, LogOut, Factory, Wrench, ShieldAlert, History, Building2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { isEngenheiro, isAdmin, ROLES } from "@/lib/roles";
 import {
@@ -31,6 +31,7 @@ const navItems = [
   { label: "Propostas", icon: FileText, to: "/admin/propostas" },
   { label: "Clientes", icon: Users, to: "/admin/clientes" },
   { label: "Fabricantes", icon: Factory, to: "/admin/fabricantes" },
+  { label: "Organismos e Laboratórios", icon: Building2, to: "/admin/organismos" },
   { label: "Análises Críticas", icon: ShieldAlert, to: "/admin/analises-criticas" },
   { label: "Serviços", icon: Wrench, to: "/admin/servicos" },
   { label: "Equipamentos", icon: Monitor, to: "/admin/equipamentos" },
@@ -62,7 +63,7 @@ const AdminLayout = ({ children, title }: AdminLayoutProps) => {
     role === ROLES.Admin ? "Administração" : role === ROLES.Comercial ? "Comercial" : "Engenharia";
 
   const visibleNavItems = navItems.filter((item) => {
-    if (item.to === "/admin/fabricantes") return !isEngenheiro(session?.user.role);
+    if (item.to === "/admin/fabricantes" || item.to === "/admin/organismos") return !isEngenheiro(session?.user.role);
     if (item.to === "/admin/historico" || item.to === "/admin/usuarios") return isAdmin(session?.user.role);
     return true;
   });

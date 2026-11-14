@@ -10,9 +10,12 @@ export const queryKeys = {
   proposalRevisions: (id: string) => ["proposal-revisions", id] as const,
   proposalRevisionsRoot: ["proposal-revisions"] as const,
   clients: ["clients"] as const,
+  client: (id: string) => ["client", id] as const,
   users: ["users"] as const,
   clientOverview: (id: string) => ["client-overview", id] as const,
   clientOverviewRoot: ["client-overview"] as const,
+  /** Última proposta do cliente, para repetir laboratório/organismo/entrega/pagamento. */
+  clientLastProposal: (clientId: string) => ["client-last-proposal", clientId] as const,
   dashboard: ["dashboard"] as const,
   /** Nested under `dashboard`. */
   dashboardCommercial: (filters: ProposalFilters) => ["dashboard", "commercial", filters] as const,
@@ -25,6 +28,11 @@ export const queryKeys = {
     services: ["catalog", "services"] as const,
     manufacturers: ["catalog", "manufacturers"] as const,
     criticalAnalyses: ["catalog", "critical-analyses"] as const,
+    /** Só ativos. Invalidar esta chave também atualiza a lista com inativos. */
+    laboratories: ["catalog", "laboratories"] as const,
+    laboratoriesAll: ["catalog", "laboratories", "all"] as const,
+    certificationBodies: ["catalog", "certification-bodies"] as const,
+    certificationBodiesAll: ["catalog", "certification-bodies", "all"] as const,
   },
 };
 
