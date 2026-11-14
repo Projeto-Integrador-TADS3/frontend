@@ -8,6 +8,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import AuditHistoryLink from "@/components/AuditHistoryLink";
+import { useCanSeePrices } from "@/hooks/use-can-see-prices";
 import VersionHistoryDialog from "@/components/VersionHistoryDialog";
 import {
   AUDIT_ENTITIES,
@@ -37,6 +38,7 @@ const TEXT_FIELDS = [
   "state",
   "address",
   "notes",
+  "defaultPaymentTerms",
 ] as const;
 
 type TextField = (typeof TEXT_FIELDS)[number];
@@ -106,6 +108,7 @@ const ClientFormBody = ({
   onClose: () => void;
   onSaved: ClientFormDialogProps["onSaved"];
 }) => {
+  const { canSeePrices } = useCanSeePrices();
   const [form, setForm] = useState<ClientForm>(() => formFromClient(client));
   const [contacts, setContacts] = useState<ContactDraft[]>(() =>
     client && client.contacts.length > 0
@@ -152,8 +155,11 @@ const ClientFormBody = ({
       {} as Record<TextField, string>,
     );
 
+    // Condição de pagamento é dado comercial: quem não vê valores não recebe nem envia.
+    const { defaultPaymentTerms, ...rest } = payload;
     const body: CreateClientPayload = {
-      ...payload,
+      ...rest,
+      ...(canSeePrices ? { defaultPaymentTerms } : {}),
       state: payload.state.toUpperCase(),
       contacts: validContacts.map((contact) => ({
         ...(contact.id ? { id: contact.id } : {}),
@@ -325,6 +331,23 @@ const ClientFormBody = ({
             ))}
           </div>
         </section>
+
+        {canSeePrices && (
+          <section>
+            <Field label="Condição de pagamento padrão">
+              <input
+                value={form.defaultPaymentTerms}
+                onChange={set("defaultPaymentTerms")}
+                maxLength={300}
+                placeholder="Ex.: Faturado 28 DDL"
+                className={inputClass}
+              />
+              <span className="text-[11px] text-muted-foreground">
+                Pré-preenche a forma de pagamento das novas propostas deste cliente ("Conforme cadastro").
+              </span>
+            </Field>
+          </section>
+        )}
 
         <section>
           <Field label="Observações">

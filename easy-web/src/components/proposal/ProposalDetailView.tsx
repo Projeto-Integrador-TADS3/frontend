@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowLeft, CheckCircle, Lock, Trash2, XCircle } from "lucide-react";
 import AdminLayout from "@/components/AdminLayout";
 import InfoRow from "@/components/InfoRow";
+import DeliverableChips from "@/components/proposal/DeliverableChips";
 import ProposalItemsSnapshot from "@/components/proposal/ProposalItemsSnapshot";
 import ProposalRevisionDialog from "@/components/proposal/ProposalRevisionDialog";
 import ShareLinkButton from "@/components/proposal/ShareLinkButton";
@@ -12,7 +13,9 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useCanSeePrices } from "@/hooks/use-can-see-prices";
 import {
   approveProposal,
+  CERTIFICATION_BODY_TYPE_LABELS,
   deleteProposal,
+  DISCOUNT_TYPE,
   formatDate,
   formatDateTime,
   getProposal,
@@ -20,8 +23,10 @@ import {
   getProposalStatusClass,
   getProposalStatusLabel,
   isLockActive,
+  PROPOSAL_LANGUAGE_LABELS,
   PROPOSAL_STAGE_LABELS,
   ProposalDto,
+  proposalValue,
   rejectProposal,
   updateProposalStage,
 } from "@/lib/catalog";
@@ -106,6 +111,16 @@ const ProposalDetailView = ({ proposalId, basePath, backTo }: ProposalDetailView
   const lockedByOther = isLockActive(editLock) && !editLock?.isMine;
   const lockedTitle = lockedByOther ? `${editLock?.userName} está editando esta proposta` : undefined;
   const totalPrice = money(proposal?.totalPrice);
+  const finalPrice = money(proposalValue(proposal));
+  const hasDiscount = (proposal?.discountAmount ?? 0) > 0;
+  const hasValueSplit = proposal?.internalValue !== undefined && proposal?.subcontractedValue !== undefined;
+  const discountLabel =
+    Number(proposal?.discountType) === DISCOUNT_TYPE.Percentual
+      ? `${String(proposal?.discountValue ?? 0).replace(".", ",")}%`
+      : null;
+  const body = proposal?.certificationBody;
+  const language = Number(proposal?.language ?? 1);
+  const resultLanguage = Number(proposal?.resultLanguage ?? language);
   const client = proposal?.client;
   const contact = client?.contact;
 
@@ -360,13 +375,110 @@ const ProposalDetailView = ({ proposalId, basePath, backTo }: ProposalDetailView
                     <p className="font-heading text-2xl font-bold">{proposal.totalSampleQuantity}</p>
                   </div>
                 </div>
-                {canSeePrices && totalPrice && (
-                  <div className="mt-4 border-t border-background/20 pt-4">
-                    <p className="text-xs font-medium opacity-80">Total da Proposta</p>
-                    <p className="mt-1 font-heading text-3xl font-bold">{totalPrice}</p>
+                {canSeePrices && finalPrice && (
+                  <div className="mt-4 space-y-1.5 border-t border-background/20 pt-4 text-sm">
+                    {hasValueSplit && (
+                      <>
+                        <p className="flex justify-between opacity-80">
+                          <span>Interno</span>
+                          <span>{money(proposal.internalValue)}</span>
+                        </p>
+                        <p className="flex justify-between opacity-80">
+                          <span>Subcontratado</span>
+                          <span>{money(proposal.subcontractedValue)}</span>
+                        </p>
+                      </>
+                    )}
+                    {hasDiscount && (
+                      <>
+                        <p className="flex justify-between opacity-80">
+                          <span>Subtotal</span>
+                          <span>{totalPrice}</span>
+                        </p>
+                        <p className="flex justify-between opacity-80">
+                          <span>Desconto{discountLabel ? ` (${discountLabel})` : ""}</span>
+                          <span>− {money(proposal.discountAmount)}</span>
+                        </p>
+                      </>
+                    )}
+                    <p className="pt-2 text-xs font-medium opacity-80">
+                      {hasDiscount ? "Valor final" : "Total da Proposta"}
+                    </p>
+                    <p className="font-heading text-3xl font-bold">{finalPrice}</p>
                   </div>
                 )}
               </div>
+
+              <div className="rounded-xl border border-border bg-card p-6">
+                <h2 className="mb-4 font-heading text-base font-semibold">Solicitação e entrega</h2>
+                <dl className="space-y-3">
+                  <InfoRow label="Laboratório" value={proposal.laboratoryName || "—"} />
+                  <InfoRow
+                    label="Solicitada em"
+                    value={
+                      proposal.requestedAt
+                        ? `${formatDate(`${proposal.requestedAt}T12:00:00`)}${
+                            proposal.responseDays != null
+                              ? proposal.responseDays === 0
+                                ? " · respondida no mesmo dia"
+                                : ` · respondida em ${proposal.responseDays} ${proposal.responseDays === 1 ? "dia" : "dias"}`
+                              : ""
+                          }`
+                        : null
+                    }
+                  />
+                  {body && (
+                    <div>
+                      <dt className="text-xs text-muted-foreground">Organismo certificador</dt>
+                      <dd className="text-sm font-medium">
+                        {body.name}
+                        <span className="font-normal text-muted-foreground"> · {CERTIFICATION_BODY_TYPE_LABELS[body.type] ?? "Outro"}</span>
+                      </dd>
+                      {body.reference && <dd className="text-xs text-muted-foreground">Referência: {body.reference}</dd>}
+                      {(body.contactName || body.contactEmail || body.contactPhone) && (
+                        <dd className="text-xs text-muted-foreground">
+                          {[body.contactName, body.contactEmail, body.contactPhone].filter(Boolean).join(" · ")}
+                        </dd>
+                      )}
+                    </div>
+                  )}
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Entregáveis</dt>
+                    <dd className="mt-1">
+                      {(proposal.deliverables ?? []).length === 0 ? (
+                        <span className="text-sm font-medium">—</span>
+                      ) : (
+                        <DeliverableChips deliverables={proposal.deliverables} size="full" />
+                      )}
+                    </dd>
+                  </div>
+                  <InfoRow
+                    label="Idioma"
+                    value={
+                      resultLanguage === language
+                        ? PROPOSAL_LANGUAGE_LABELS[language]
+                        : `Proposta em ${PROPOSAL_LANGUAGE_LABELS[language]?.toLowerCase()}, resultado em ${PROPOSAL_LANGUAGE_LABELS[resultLanguage]?.toLowerCase()}`
+                    }
+                  />
+                </dl>
+              </div>
+
+              {canSeePrices && proposal.paymentTermsText !== undefined && (
+                <div className="rounded-xl border border-border bg-card p-6">
+                  <h2 className="mb-4 font-heading text-base font-semibold">Condições comerciais</h2>
+                  <dl className="space-y-3">
+                    <InfoRow label="Forma de pagamento" value={proposal.paymentTermsText || "A combinar"} />
+                    <InfoRow
+                      label="Desconto"
+                      value={
+                        hasDiscount
+                          ? `${discountLabel ? `${discountLabel} · ` : ""}− ${money(proposal.discountAmount)}`
+                          : "Sem desconto"
+                      }
+                    />
+                  </dl>
+                </div>
+              )}
 
               {proposal.notes && (
                 <div className="rounded-xl border border-border bg-card p-6">

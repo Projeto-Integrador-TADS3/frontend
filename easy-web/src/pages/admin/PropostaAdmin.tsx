@@ -16,6 +16,7 @@ import {
 import AdminLayout from "@/components/AdminLayout";
 import { EmptyState } from "@/components/dashboard/DashboardUI";
 import ProposalFiltersBar from "@/components/filters/ProposalFiltersBar";
+import DeliverableChips from "@/components/proposal/DeliverableChips";
 import ProposalDetailView from "@/components/proposal/ProposalDetailView";
 import {
   Select,
@@ -34,6 +35,7 @@ import {
   useProposalListParams,
 } from "@/hooks/use-proposal-filters";
 import {
+  proposalValue,
   deleteProposal,
   exportProposals,
   formatDate,
@@ -113,6 +115,9 @@ const SortHeader = ({
   );
 };
 
+const hasDiscount = (item: ProposalListItemDto) =>
+  item.finalPrice !== undefined && item.totalPrice !== undefined && item.finalPrice < item.totalPrice;
+
 const TotalsStrip = ({
   totals,
   canSeePrices,
@@ -134,9 +139,14 @@ const TotalsStrip = ({
   ];
 
   if (canSeePrices) {
-    const total = money(totals.totalPrice);
+    const finalValue = proposalValue(totals);
+    const final = money(finalValue);
+    const gross = money(totals.totalPrice);
     const approved = money(totals.approvedPrice);
-    if (total) cells.push({ label: "Valor total", value: total });
+    // Valor bruto só aparece quando houve desconto em alguma proposta do filtro.
+    if (gross && finalValue !== undefined && totals.totalPrice !== undefined && finalValue < totals.totalPrice)
+      cells.push({ label: "Valor bruto", value: gross, className: "text-muted-foreground" });
+    if (final) cells.push({ label: "Valor final", value: final });
     if (approved) cells.push({ label: "Valor aprovado", value: approved, className: "text-emerald-700" });
   }
 
@@ -397,6 +407,12 @@ const PropostaList = () => {
                             .filter(Boolean)
                             .join(" · ") || "-"}
                         </p>
+                        {item.certificationBodyName && (
+                          <p className="truncate text-[11px] text-muted-foreground" title="Organismo certificador">
+                            via {item.certificationBodyName}
+                          </p>
+                        )}
+                        <DeliverableChips deliverables={item.deliverables} className="mt-1" />
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{item.userName || "-"}</td>
                       <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{formatDate(item.createdAt)}</td>
@@ -437,7 +453,15 @@ const PropostaList = () => {
                       </td>
                       {canSeePrices && (
                         <td className="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums">
-                          {money(item.totalPrice) ?? ""}
+                          {hasDiscount(item) && (
+                            <span
+                              className="block text-[10px] font-normal text-muted-foreground line-through"
+                              title="Valor antes do desconto"
+                            >
+                              {money(item.totalPrice)}
+                            </span>
+                          )}
+                          {money(proposalValue(item)) ?? ""}
                         </td>
                       )}
                       {canManage && (

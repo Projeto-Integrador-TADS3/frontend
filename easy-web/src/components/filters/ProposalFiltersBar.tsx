@@ -1,6 +1,6 @@
 import { Fragment, useMemo, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Building2, CalendarDays, RotateCcw, UserRound, X } from "lucide-react";
+import { BadgeCheck, Building2, CalendarDays, FlaskConical, RotateCcw, UserRound, X } from "lucide-react";
 import {
   DebouncedSearchInput,
   filterTriggerClass,
@@ -18,8 +18,12 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import type { SetFiltersOptions } from "@/hooks/use-proposal-filters";
 import {
+  CERTIFICATION_BODY_TYPE_LABELS,
+  DELIVERABLE_LABELS,
+  getCertificationBodies,
   getClients,
   getEquipments,
+  getLaboratories,
   getUsers,
   PROPOSAL_STAGE_LABELS,
   PROPOSAL_STATUS_LABELS,
@@ -59,6 +63,11 @@ const STAGE_OPTIONS = Object.entries(PROPOSAL_STAGE_LABELS).map(([value, label])
   label,
 }));
 
+const DELIVERABLE_OPTIONS = Object.entries(DELIVERABLE_LABELS).map(([value, label]) => ({
+  value: Number(value),
+  label,
+}));
+
 const currentYear = new Date().getFullYear();
 const YEAR_OPTIONS = Array.from({ length: 8 }, (_, index) => currentYear - index);
 const WHOLE_YEAR = "0";
@@ -90,6 +99,19 @@ const ProposalFiltersBar = ({
     enabled: showUser,
     staleTime: 60_000,
   });
+  // Inclui inativos: propostas antigas podem usar laboratório/organismo desativado.
+  const laboratoriesQuery = useQuery({
+    queryKey: queryKeys.catalog.laboratoriesAll,
+    queryFn: () => getLaboratories(true),
+    enabled: has("laboratory"),
+    staleTime: 60_000,
+  });
+  const certificationBodiesQuery = useQuery({
+    queryKey: queryKeys.catalog.certificationBodiesAll,
+    queryFn: () => getCertificationBodies(true),
+    enabled: has("certificationBody"),
+    staleTime: 60_000,
+  });
   const equipmentsQuery = useQuery({
     queryKey: queryKeys.catalog.equipments,
     queryFn: () => getEquipments({ includeInactive: true }),
@@ -117,6 +139,31 @@ const ProposalFiltersBar = ({
         .sort((a, b) => a.label.localeCompare(b.label, "pt-BR")),
     [usersQuery.data],
   );
+
+  const laboratoryOptions = useMemo(
+    () =>
+      (laboratoriesQuery.data ?? []).map((laboratory) => ({
+        value: laboratory.id,
+        label: laboratory.name,
+        description: laboratory.isActive ? undefined : "Inativo",
+      })),
+    [laboratoriesQuery.data],
+  );
+
+  const certificationBodyOptions = useMemo(
+    () =>
+      (certificationBodiesQuery.data ?? []).map((body) => ({
+        value: body.id,
+        label: body.name,
+        description: [CERTIFICATION_BODY_TYPE_LABELS[body.type], body.isActive ? "" : "Inativo"]
+          .filter(Boolean)
+          .join(" · "),
+      })),
+    [certificationBodiesQuery.data],
+  );
+
+  // Sem laboratórios cadastrados o filtro não tem utilidade (a menos que já venha na URL).
+  const showLaboratory = has("laboratory") && (laboratoryOptions.length > 0 || Boolean(filters.laboratoryId));
 
   const equipmentName = equipmentsQuery.data?.find(
     (equipment) => equipment.id === filters.equipmentId,
@@ -293,6 +340,43 @@ const ProposalFiltersBar = ({
             value={filters.stage}
             onChange={(stage) => onChange({ stage })}
             options={STAGE_OPTIONS}
+          />
+        )}
+
+        {showLaboratory && (
+          <SearchableSelect
+            value={filters.laboratoryId}
+            onChange={(laboratoryId) => onChange({ laboratoryId })}
+            options={laboratoryOptions}
+            allLabel="Todos os laboratórios"
+            searchPlaceholder="Buscar laboratório..."
+            emptyText="Nenhum laboratório encontrado."
+            loading={laboratoriesQuery.isLoading}
+            icon={<FlaskConical className="h-4 w-4 shrink-0 text-muted-foreground" />}
+            className="max-w-[220px]"
+          />
+        )}
+
+        {has("certificationBody") && (
+          <SearchableSelect
+            value={filters.certificationBodyId}
+            onChange={(certificationBodyId) => onChange({ certificationBodyId })}
+            options={certificationBodyOptions}
+            allLabel="Todos os organismos"
+            searchPlaceholder="Buscar organismo..."
+            emptyText="Nenhum organismo encontrado."
+            loading={certificationBodiesQuery.isLoading}
+            icon={<BadgeCheck className="h-4 w-4 shrink-0 text-muted-foreground" />}
+            className="max-w-[220px]"
+          />
+        )}
+
+        {has("deliverable") && (
+          <MultiSelect
+            label="Entregáveis"
+            value={filters.deliverable ?? []}
+            onChange={(deliverable) => onChange({ deliverable })}
+            options={DELIVERABLE_OPTIONS}
           />
         )}
 

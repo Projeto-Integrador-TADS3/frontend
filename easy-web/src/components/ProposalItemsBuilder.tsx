@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { Check, Plus, Trash2 } from "lucide-react";
 import { useCanSeePrices } from "@/hooks/use-can-see-prices";
 import { EquipmentDto, getServiceTypeLabel, ServiceDto } from "@/lib/catalog";
+import FormCombobox from "@/components/FormCombobox";
 import {
   createEmptyDraftItem,
   DraftProposalItem,
@@ -107,24 +108,22 @@ const ProposalItemsBuilder = ({
                 <label className="mb-1 block text-xs font-medium text-muted-foreground">
                   Equipamento
                 </label>
-                <select
+                <FormCombobox
+                  size="sm"
                   value={item.equipmentId}
                   disabled={disabled}
-                  onChange={(event) => handleEquipmentChange(item, event.target.value)}
-                  className={fieldClass}
-                >
-                  <option value="">Selecione um equipamento</option>
-                  {equipments
+                  onChange={(value) => handleEquipmentChange(item, value)}
+                  placeholder="Selecione um equipamento"
+                  searchPlaceholder="Buscar por nome, modelo ou fabricante..."
+                  emptyText="Nenhum equipamento encontrado."
+                  options={equipments
                     .filter((option) => option.isActive || option.id === item.equipmentId)
-                    .map((option) => (
-                      <option key={option.id} value={option.id}>
-                        {[option.name, option.model, option.manufacturerName]
-                          .filter(Boolean)
-                          .join(" - ")}
-                        {!option.isActive ? " (inativo)" : ""}
-                      </option>
-                    ))}
-                </select>
+                    .map((option) => ({
+                      value: option.id,
+                      label: `${option.name}${!option.isActive ? " (inativo)" : ""}`,
+                      description: [option.model, option.manufacturerName].filter(Boolean).join(" · "),
+                    }))}
+                />
               </div>
 
               <div>
