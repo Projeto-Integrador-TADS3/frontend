@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import AdminLayout from "@/components/AdminLayout";
+import VersionHistoryDialog from "@/components/VersionHistoryDialog";
 import { ChevronLeft, ChevronRight, Pencil, Plus, Power, Search, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -9,6 +10,7 @@ import {
   getManufacturers,
   ManufacturerDto,
   toggleEquipment,
+  VERSIONED_ENTITIES,
 } from "@/lib/catalog";
 
 const stripHtml = (value: string) => value.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
@@ -73,6 +75,7 @@ const Equipamentos = () => {
         equipment.model,
         equipment.requirement,
         stripHtml(equipment.scope),
+        ...equipment.technologies.map((technology) => technology.name),
       ]
         .filter(Boolean)
         .some((value) => value.toLowerCase().includes(term)),
@@ -172,8 +175,9 @@ const Equipamentos = () => {
                 <th className="px-6 py-4">Nome</th>
                 <th className="px-6 py-4">Fabricante</th>
                 <th className="px-6 py-4">Modelo</th>
-                <th className="px-6 py-4">Requirement</th>
-                <th className="px-6 py-4">Scope</th>
+                <th className="px-6 py-4">Tecnologias</th>
+                <th className="px-6 py-4">Requisito</th>
+                <th className="px-6 py-4">Escopo</th>
                 <th className="px-6 py-4">Status</th>
                 <th className="px-6 py-4">Ações</th>
               </tr>
@@ -181,7 +185,7 @@ const Equipamentos = () => {
             <tbody>
               {isLoading && (
                 <tr>
-                  <td className="px-6 py-8 text-center text-muted-foreground" colSpan={7}>
+                  <td className="px-6 py-8 text-center text-muted-foreground" colSpan={8}>
                     Carregando equipamentos...
                   </td>
                 </tr>
@@ -189,7 +193,7 @@ const Equipamentos = () => {
 
               {!isLoading && filteredEquipments.length === 0 && (
                 <tr>
-                  <td className="px-6 py-8 text-center text-muted-foreground" colSpan={7}>
+                  <td className="px-6 py-8 text-center text-muted-foreground" colSpan={8}>
                     Nenhum equipamento encontrado.
                   </td>
                 </tr>
@@ -201,12 +205,35 @@ const Equipamentos = () => {
                     key={equipment.id}
                     className="border-b border-border last:border-0 transition-colors hover:bg-accent/30"
                   >
-                    <td className="px-6 py-4 font-medium">{equipment.name}</td>
+                    <td className="px-6 py-4 font-medium">
+                      {equipment.name}
+                      {equipment.version ? (
+                        <span className="ml-2 rounded-full border border-border px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                          v{equipment.version}
+                        </span>
+                      ) : null}
+                    </td>
                     <td className="px-6 py-4 text-muted-foreground">
                       {manufacturerById.get(equipment.manufacturerId)?.name ??
                         equipment.manufacturerId}
                     </td>
                     <td className="px-6 py-4 text-muted-foreground">{equipment.model}</td>
+                    <td className="px-6 py-4">
+                      <div className="flex max-w-64 flex-wrap gap-1">
+                        {equipment.technologies.length === 0 && (
+                          <span className="text-muted-foreground">-</span>
+                        )}
+                        {equipment.technologies.map((technology) => (
+                          <span
+                            key={technology.id}
+                            title={stripHtml(technology.description ?? "")}
+                            className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-medium"
+                          >
+                            {technology.name}
+                          </span>
+                        ))}
+                      </div>
+                    </td>
                     <td className="max-w-64 truncate px-6 py-4 text-muted-foreground">
                       {equipment.requirement}
                     </td>
@@ -226,6 +253,12 @@ const Equipamentos = () => {
                     </td>
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-1.5">
+                        <VersionHistoryDialog
+                          entityName={VERSIONED_ENTITIES.Equipment}
+                          entityId={equipment.id}
+                          title={equipment.name}
+                          iconOnly
+                        />
                         <button
                           type="button"
                           onClick={() => navigate(`/admin/equipamentos/${equipment.id}`)}

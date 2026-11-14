@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import AdminLayout from "@/components/AdminLayout";
 import AuditHistoryLink from "@/components/AuditHistoryLink";
+import VersionHistoryDialog from "@/components/VersionHistoryDialog";
+import { useCanSeePrices } from "@/hooks/use-can-see-prices";
 import { ChevronLeft, ChevronRight, Pencil, Plus, Save, Search, Trash2, X } from "lucide-react";
 import {
   AUDIT_ENTITIES,
@@ -14,7 +16,7 @@ import {
   deleteService,
   getEquipments,
   getServiceTypeLabel,
-  formatCurrency,
+  VERSIONED_ENTITIES,
 } from "@/lib/catalog";
 import {
   Dialog,
@@ -24,7 +26,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/AuthContext";
-import { canManagePricing, isEngenheiro } from "@/lib/roles";
+import { canManagePricing } from "@/lib/roles";
 
 const SERVICE_TYPE_EXTERNO = "2";
 const SERVICE_TYPE_INTERNO = "1";
@@ -41,6 +43,7 @@ const Servicos = () => {
   const { session } = useAuth();
   const role = session?.user.role;
   const canPrice = canManagePricing(role);
+  const { canSeePrices, money } = useCanSeePrices();
   const [services, setServices] = useState<ServiceDto[]>([]);
   const [equipments, setEquipments] = useState<EquipmentDto[]>([]);
   const [search, setSearch] = useState("");
@@ -101,14 +104,14 @@ const Servicos = () => {
   const canSubmit =
     (editingServiceId ? true : !!form.equipmentId) &&
     form.description.trim() &&
-    form.price !== "" &&
+    (!canPrice || form.price !== "") &&
     form.deadlineDays !== "" &&
     form.type &&
     !isSubmitting;
 
   const openCreateForm = () => {
     setForm(
-      canPrice ? emptyForm : { ...emptyForm, type: SERVICE_TYPE_EXTERNO, price: "0" },
+      canPrice ? emptyForm : { ...emptyForm, type: SERVICE_TYPE_EXTERNO },
     );
     setEditingServiceId(null);
     setIsFormOpen(true);
@@ -120,7 +123,7 @@ const Servicos = () => {
     setForm({
       equipmentId: service.equipmentId,
       description: service.description,
-      price: String(service.price),
+      price: typeof service.price === "number" ? String(service.price) : "",
       deadlineDays: String(service.deadlineDays),
       type: String(Number(service.type)),
     });
@@ -152,7 +155,8 @@ const Servicos = () => {
       if (editingServiceId) {
         const payload: UpdateServicePayload = {
           description: form.description.trim(),
-          price: Number(form.price),
+          // Engenheiro never sends price fields: the backend keeps the existing values.
+          ...(canPrice ? { price: Number(form.price) } : {}),
           deadlineDays: Number(form.deadlineDays),
           type: Number(form.type),
         };
@@ -165,7 +169,7 @@ const Servicos = () => {
         const payload: CreateServicePayload = {
           equipmentId: form.equipmentId,
           description: form.description.trim(),
-          price: Number(form.price),
+          ...(canPrice ? { price: Number(form.price) } : {}),
           deadlineDays: Number(form.deadlineDays),
           type: Number(form.type),
         };
@@ -231,7 +235,14 @@ const Servicos = () => {
               <div className="flex items-center justify-between gap-3 pr-6">
                 <DialogTitle>{editingServiceId ? "Editar serviço" : "Novo serviço"}</DialogTitle>
                 {editingServiceId && (
-                  <AuditHistoryLink entityName={AUDIT_ENTITIES.Service} entityId={editingServiceId} />
+                  <div className="flex items-center gap-3">
+                    <VersionHistoryDialog
+                      entityName={VERSIONED_ENTITIES.Service}
+                      entityId={editingServiceId}
+                      title={form.description}
+                    />
+                    <AuditHistoryLink entityName={AUDIT_ENTITIES.Service} entityId={editingServiceId} />
+                  </div>
                 )}
               </div>
             </DialogHeader>
@@ -268,24 +279,22 @@ const Servicos = () => {
                 />
               </div>
 
-              <div className="flex flex-col gap-1">
-                <label className="text-xs font-medium text-muted-foreground">Preço (R$)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={form.price}
-                  onChange={(event) =>
-                    setForm((current) => ({ ...current, price: event.target.value }))
-                  }
-                  disabled={!canPrice}
-                  placeholder="0.00"
-                  className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground disabled:cursor-not-allowed disabled:opacity-50"
-                />
-                {!canPrice && (
-                  <p className="text-xs text-muted-foreground">Preço definido pelo Comercial.</p>
-                )}
-              </div>
+              {canPrice && (
+                <div className="flex flex-col gap-1">
+                  <label className="text-xs font-medium text-muted-foreground">Preço (R$)</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={form.price}
+                    onChange={(event) =>
+                      setForm((current) => ({ ...current, price: event.target.value }))
+                    }
+                    placeholder="0.00"
+                    className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
+                  />
+                </div>
+              )}
 
               <div className="flex flex-col gap-1">
                 <label className="text-xs font-medium text-muted-foreground">Prazo (dias)</label>
@@ -393,7 +402,7 @@ const Servicos = () => {
               <tr className="border-b border-border text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 <th className="px-6 py-4">Descrição</th>
                 <th className="px-6 py-4">Equipamento</th>
-                <th className="px-6 py-4">Preço</th>
+                {canSeePrices && <th className="px-6 py-4">Preço</th>}
                 <th className="px-6 py-4">Prazo</th>
                 <th className="px-6 py-4">Tipo</th>
                 <th className="px-6 py-4">Ações</th>
@@ -402,7 +411,7 @@ const Servicos = () => {
             <tbody>
               {isLoading && (
                 <tr>
-                  <td className="px-6 py-8 text-center text-muted-foreground" colSpan={6}>
+                  <td className="px-6 py-8 text-center text-muted-foreground" colSpan={canSeePrices ? 6 : 5}>
                     Carregando serviços...
                   </td>
                 </tr>
@@ -410,7 +419,7 @@ const Servicos = () => {
 
               {!isLoading && filteredServices.length === 0 && (
                 <tr>
-                  <td className="px-6 py-8 text-center text-muted-foreground" colSpan={6}>
+                  <td className="px-6 py-8 text-center text-muted-foreground" colSpan={canSeePrices ? 6 : 5}>
                     Nenhum serviço encontrado.
                   </td>
                 </tr>
@@ -422,13 +431,22 @@ const Servicos = () => {
                     key={service.id}
                     className="border-b border-border last:border-0 transition-colors hover:bg-accent/30"
                   >
-                    <td className="px-6 py-4 font-medium">{service.description}</td>
+                    <td className="px-6 py-4 font-medium">
+                      {service.description}
+                      {service.version ? (
+                        <span className="ml-2 rounded-full border border-border px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                          v{service.version}
+                        </span>
+                      ) : null}
+                    </td>
                     <td className="px-6 py-4 text-muted-foreground">
                       {getEquipmentName(service.equipmentId)}
                     </td>
-                    <td className="px-6 py-4 text-muted-foreground">
-                      {isEngenheiro(role) ? "—" : formatCurrency(service.price)}
-                    </td>
+                    {canSeePrices && (
+                      <td className="px-6 py-4 text-muted-foreground">
+                        {money(service.price) ?? ""}
+                      </td>
+                    )}
                     <td className="px-6 py-4 text-muted-foreground">
                       {service.deadlineDays} dias
                     </td>
@@ -445,6 +463,12 @@ const Servicos = () => {
                     </td>
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-2">
+                        <VersionHistoryDialog
+                          entityName={VERSIONED_ENTITIES.Service}
+                          entityId={service.id}
+                          title={service.description}
+                          iconOnly
+                        />
                         {(canPrice || Number(service.type) === 2) && (
                           <button
                             type="button"

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import AdminLayout from "@/components/AdminLayout";
+import VersionHistoryDialog from "@/components/VersionHistoryDialog";
 import { ChevronLeft, ChevronRight, Pencil, Plus, Save, Search, Trash2, X } from "lucide-react";
 import {
   ManufacturerDto,
@@ -7,6 +8,7 @@ import {
   deleteManufacturer,
   getManufacturers,
   updateManufacturer,
+  VERSIONED_ENTITIES,
 } from "@/lib/catalog";
 import {
   Dialog,
@@ -174,7 +176,16 @@ const Fabricantes = () => {
         <DialogContent className="sm:max-w-[425px]">
           <form onSubmit={handleSubmit}>
             <DialogHeader className="mb-4">
-              <DialogTitle>{editingManufacturerId ? "Editar fabricante" : "Novo fabricante"}</DialogTitle>
+              <div className="flex items-center justify-between gap-3 pr-6">
+                <DialogTitle>{editingManufacturerId ? "Editar fabricante" : "Novo fabricante"}</DialogTitle>
+                {editingManufacturerId && (
+                  <VersionHistoryDialog
+                    entityName={VERSIONED_ENTITIES.Manufacturer}
+                    entityId={editingManufacturerId}
+                    title={form.name}
+                  />
+                )}
+              </div>
             </DialogHeader>
 
             <div className="grid gap-4 py-4">
@@ -262,9 +273,22 @@ const Fabricantes = () => {
                     key={manufacturer.id}
                     className="border-b border-border last:border-0 transition-colors hover:bg-accent/30"
                   >
-                    <td className="px-6 py-4 font-medium">{manufacturer.name}</td>
+                    <td className="px-6 py-4 font-medium">
+                      {manufacturer.name}
+                      {manufacturer.version ? (
+                        <span className="ml-2 rounded-full border border-border px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                          v{manufacturer.version}
+                        </span>
+                      ) : null}
+                    </td>
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-2">
+                        <VersionHistoryDialog
+                          entityName={VERSIONED_ENTITIES.Manufacturer}
+                          entityId={manufacturer.id}
+                          title={manufacturer.name}
+                          iconOnly
+                        />
                         <button
                           type="button"
                           onClick={() => openEditForm(manufacturer)}

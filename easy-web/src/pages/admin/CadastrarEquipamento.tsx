@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ImagePlus, Info, Save, Star, Trash2 } from "lucide-react";
+import { ArrowLeft, ImagePlus, Info, Plus, Save, Star, Trash2 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import AdminLayout from "@/components/AdminLayout";
 import AuditHistoryLink from "@/components/AuditHistoryLink";
 import RichTextEditor from "@/components/RichTextEditor";
+import VersionHistoryDialog from "@/components/VersionHistoryDialog";
 import {
   AUDIT_ENTITIES,
   createEquipment,
@@ -18,6 +19,7 @@ import {
   promoteEquipmentPhoto,
   updateEquipment,
   uploadEquipmentPhoto,
+  VERSIONED_ENTITIES,
 } from "@/lib/catalog";
 import {
   Dialog,
@@ -27,11 +29,29 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
+interface TechnologyDraft {
+  key: string;
+  id?: string;
+  name: string;
+  description: string;
+}
+
+let technologyCounter = 0;
+const newTechnologyDraft = (partial: Partial<TechnologyDraft> = {}): TechnologyDraft => {
+  technologyCounter += 1;
+  return { key: `tech-${technologyCounter}`, name: "", description: "", ...partial };
+};
+
+const technologiesSignature = (items: TechnologyDraft[]) =>
+  JSON.stringify(items.map(({ id, name, description }) => ({ id, name, description })));
+
+const isBlankHtml = (value: string) => value.replace(/<[^>]*>|&nbsp;/g, "").trim() === "";
+
 interface EquipmentFormSnapshot {
   name: string;
   manufacturerId: string;
   model: string;
-  technology: string;
+  technologies: string;
   requirement: string;
   scope: string;
   criticalAnalysisId: string;
@@ -42,7 +62,7 @@ const emptySnapshot: EquipmentFormSnapshot = {
   name: "",
   manufacturerId: "",
   model: "",
-  technology: "",
+  technologies: "[]",
   requirement: "",
   scope: "",
   criticalAnalysisId: "",
@@ -56,7 +76,10 @@ const CadastrarEquipamento = () => {
   const [name, setName] = useState("");
   const [manufacturerId, setManufacturerId] = useState("");
   const [model, setModel] = useState("");
-  const [technology, setTechnology] = useState("");
+  const [technologies, setTechnologies] = useState<TechnologyDraft[]>(() => [
+    newTechnologyDraft({ name: "Principal" }),
+  ]);
+  const [version, setVersion] = useState<number | undefined>(undefined);
   const [requirement, setRequirement] = useState("");
   const [scope, setScope] = useState("");
   const [criticalAnalysisId, setCriticalAnalysisId] = useState("");
@@ -99,7 +122,15 @@ const CadastrarEquipamento = () => {
           setName(equipment.name);
           setManufacturerId(equipment.manufacturerId);
           setModel(equipment.model);
-          setTechnology(equipment.technology ?? "");
+          const loadedTechnologies = equipment.technologies.map((technology) =>
+            newTechnologyDraft({
+              id: technology.id,
+              name: technology.name,
+              description: technology.description ?? "",
+            }),
+          );
+          setTechnologies(loadedTechnologies);
+          setVersion(equipment.version);
           setRequirement(equipment.requirement);
           setScope(equipment.scope);
           setCriticalAnalysisId(equipment.criticalAnalysisId ?? "");
@@ -109,14 +140,17 @@ const CadastrarEquipamento = () => {
             name: equipment.name,
             manufacturerId: equipment.manufacturerId,
             model: equipment.model,
-            technology: equipment.technology ?? "",
+            technologies: technologiesSignature(loadedTechnologies),
             requirement: equipment.requirement,
             scope: equipment.scope,
             criticalAnalysisId: equipment.criticalAnalysisId ?? "",
             isActive: equipment.isActive,
           });
         } else {
-          setInitialSnapshot(emptySnapshot);
+          setInitialSnapshot({
+            ...emptySnapshot,
+            technologies: technologiesSignature([newTechnologyDraft({ name: "Principal" })]),
+          });
         }
       } catch (error) {
         if (isMounted) {
@@ -138,15 +172,29 @@ const CadastrarEquipamento = () => {
     };
   }, [id]);
 
+  const technologyNames = technologies.map((technology) => technology.name.trim().toLowerCase());
+  const hasDuplicateTechnology = technologyNames.some(
+    (technologyName, index) => technologyName && technologyNames.indexOf(technologyName) !== index,
+  );
+  const technologiesValid =
+    technologies.length > 0 &&
+    technologies.every((technology) => technology.name.trim()) &&
+    !hasDuplicateTechnology;
+
   const canSubmit =
-    name.trim() && manufacturerId && model.trim() && technology.trim() && requirement.trim() && criticalAnalysisId;
+    name.trim() && manufacturerId && model.trim() && technologiesValid && requirement.trim() && criticalAnalysisId;
+
+  const updateTechnology = (key: string, patch: Partial<TechnologyDraft>) =>
+    setTechnologies((current) =>
+      current.map((technology) => (technology.key === key ? { ...technology, ...patch } : technology)),
+    );
 
   const isDirty = useMemo(() => {
     const fieldsChanged =
       name !== initialSnapshot.name ||
       manufacturerId !== initialSnapshot.manufacturerId ||
       model !== initialSnapshot.model ||
-      technology !== initialSnapshot.technology ||
+      technologiesSignature(technologies) !== initialSnapshot.technologies ||
       requirement !== initialSnapshot.requirement ||
       scope !== initialSnapshot.scope ||
       criticalAnalysisId !== initialSnapshot.criticalAnalysisId ||
@@ -157,7 +205,7 @@ const CadastrarEquipamento = () => {
     name,
     manufacturerId,
     model,
-    technology,
+    technologies,
     requirement,
     scope,
     criticalAnalysisId,
@@ -257,7 +305,11 @@ const CadastrarEquipamento = () => {
         name: name.trim(),
         manufacturerId,
         model: model.trim(),
-        technology: technology.trim(),
+        technologies: technologies.map((technology) => ({
+          ...(technology.id ? { id: technology.id } : {}),
+          name: technology.name.trim(),
+          description: isBlankHtml(technology.description) ? "" : technology.description.trim(),
+        })),
         requirement: requirement.trim(),
         scope: scope.trim(),
         criticalAnalysisId,
@@ -265,7 +317,26 @@ const CadastrarEquipamento = () => {
       };
 
       if (isEditing && id) {
-        await updateEquipment(id, payload);
+        const updated = await updateEquipment(id, payload);
+        const savedTechnologies = updated.technologies.map((technology) =>
+          newTechnologyDraft({
+            id: technology.id,
+            name: technology.name,
+            description: technology.description ?? "",
+          }),
+        );
+        setTechnologies(savedTechnologies);
+        setVersion(updated.version);
+        setInitialSnapshot({
+          name: updated.name,
+          manufacturerId: updated.manufacturerId,
+          model: updated.model,
+          technologies: technologiesSignature(savedTechnologies),
+          requirement: updated.requirement,
+          scope: updated.scope,
+          criticalAnalysisId: updated.criticalAnalysisId ?? "",
+          isActive: updated.isActive,
+        });
         setMessage("Equipamento salvo com sucesso.");
       } else {
         const created = await createEquipment(payload);
@@ -304,7 +375,17 @@ const CadastrarEquipamento = () => {
             Use fabricantes cadastrados no backend.
           </p>
         </div>
-        {isEditing && id && <AuditHistoryLink entityName={AUDIT_ENTITIES.Equipment} entityId={id} />}
+        {isEditing && id && (
+          <div className="flex items-center gap-4">
+            {version ? (
+              <span className="rounded-full border border-border px-2.5 py-0.5 text-xs font-semibold">
+                v{version}
+              </span>
+            ) : null}
+            <VersionHistoryDialog entityName={VERSIONED_ENTITIES.Equipment} entityId={id} title={name} />
+            <AuditHistoryLink entityName={AUDIT_ENTITIES.Equipment} entityId={id} />
+          </div>
+        )}
       </div>
 
       {message && (
@@ -374,12 +455,60 @@ const CadastrarEquipamento = () => {
             </div>
 
             <div>
-              <label className="mb-1.5 block text-sm font-medium">Tecnologia</label>
-              <RichTextEditor
-                value={technology}
-                onChange={setTechnology}
-                placeholder="Descreva a distinção de modelos, especificações e características do equipamento."
-              />
+              <div className="mb-1.5 flex items-center justify-between gap-3">
+                <label className="block text-sm font-medium">Tecnologias</label>
+                <button
+                  type="button"
+                  onClick={() => setTechnologies((current) => [...current, newTechnologyDraft()])}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-xs font-medium transition-colors hover:bg-accent"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Adicionar tecnologia
+                </button>
+              </div>
+              <p className="mb-3 text-xs text-muted-foreground">
+                Pelo menos uma. Na proposta, o mesmo equipamento pode entrar várias vezes, uma por
+                tecnologia.
+              </p>
+              <div className="space-y-4">
+                {technologies.map((technology, index) => (
+                  <div key={technology.key} className="rounded-lg border border-border p-4">
+                    <div className="mb-3 flex items-center gap-3">
+                      <input
+                        type="text"
+                        value={technology.name}
+                        onChange={(event) => updateTechnology(technology.key, { name: event.target.value })}
+                        placeholder={`Nome da tecnologia ${index + 1}`}
+                        className="flex-1 rounded-lg border border-border bg-background px-4 py-2 text-sm outline-none transition-colors focus:border-foreground"
+                      />
+                      <button
+                        type="button"
+                        disabled={technologies.length <= 1}
+                        onClick={() =>
+                          setTechnologies((current) =>
+                            current.filter((item) => item.key !== technology.key),
+                          )
+                        }
+                        className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:cursor-not-allowed disabled:opacity-40"
+                        aria-label="Remover tecnologia"
+                        title={technologies.length <= 1 ? "O equipamento precisa de ao menos uma tecnologia" : "Remover"}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                    <RichTextEditor
+                      value={technology.description}
+                      onChange={(description) => updateTechnology(technology.key, { description })}
+                      placeholder="Descreva a distinção de modelos, especificações e características desta tecnologia."
+                    />
+                  </div>
+                ))}
+              </div>
+              {hasDuplicateTechnology && (
+                <p className="mt-2 text-xs text-red-600">
+                  Cada tecnologia do equipamento precisa ter um nome diferente.
+                </p>
+              )}
             </div>
 
             <div>
