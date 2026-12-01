@@ -226,17 +226,32 @@ export interface UpdateUserPayload {
   role: string;
 }
 
-export interface CreateServicePayload {
+/** Lançamento de horas por cargo enviado à API (o backend calcula o preço-base). */
+export interface ServiceRoleHourPayload {
+  role: string;
+  hours: number;
+  hourlyRate: number;
+}
+
+/** Campos de preço: só Comercial/Admin enviam; o backend ignora os de outros perfis. */
+interface ServicePricingPayload {
+  price?: number;
+  financialPrice?: number;
+  commercialPrice?: number;
+  commercialWeight?: number;
+  /** Substitui toda a composição; omitido mantém a atual. */
+  roleHours?: ServiceRoleHourPayload[];
+}
+
+export interface CreateServicePayload extends ServicePricingPayload {
   equipmentId: string;
   description: string;
-  price?: number;
   deadlineDays: number;
   type: number;
 }
 
-export interface UpdateServicePayload {
+export interface UpdateServicePayload extends ServicePricingPayload {
   description: string;
-  price?: number;
   deadlineDays: number;
   type: number;
 }

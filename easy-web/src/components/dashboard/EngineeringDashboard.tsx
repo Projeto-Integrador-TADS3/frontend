@@ -532,7 +532,7 @@ const CatalogPendingPanel = ({ catalog }: { catalog: EngineeringDashboardDto["ca
   return (
     <Panel
       title="Pendências de cadastro"
-      description={`${catalog.activeEquipments} equipamentos ativos · ${catalog.inactiveEquipments} inativos · ${catalog.criticalAnalyses} análises críticas`}
+      description={`${catalog.criticalAnalyses} análises críticas cadastradas`}
     >
       {pending === 0 ? (
         <EmptyState title="Cadastro em dia" description="Todas as análises têm horas e todos os equipamentos ativos têm serviços." icon={ClipboardCheck} />
