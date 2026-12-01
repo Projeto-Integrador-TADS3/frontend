@@ -1,8 +1,16 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Check, Plus, Trash2 } from "lucide-react";
 import { useCanSeePrices } from "@/hooks/use-can-see-prices";
 import { EquipmentDto, getServiceTypeLabel, ServiceDto } from "@/lib/catalog";
 import FormCombobox from "@/components/FormCombobox";
+import NatelBadge from "@/components/proposal/NatelBadge";
+import NatelPreviewPanel from "@/components/proposal/NatelPreviewPanel";
+import {
+  NATEL_MIX_MESSAGE,
+  getClassificationLabel,
+  isCompatible,
+  resolveProposalClassification,
+} from "@/lib/natel";
 import {
   createEmptyDraftItem,
   DraftProposalItem,
@@ -39,6 +47,20 @@ const ProposalItemsBuilder = ({
     [services],
   );
   const duplicateKeys = useMemo(() => findDuplicateKeys(items), [items]);
+  /** Item em que a última tentativa de misturar Rastreável com Acreditado foi bloqueada. */
+  const [natelBlock, setNatelBlock] = useState<{ itemKey: string; message: string } | null>(null);
+
+  const selectedServiceIds = useMemo(
+    () => Array.from(new Set(items.flatMap((item) => item.serviceIds))),
+    [items],
+  );
+  const proposalClassification = useMemo(
+    () =>
+      resolveProposalClassification(
+        selectedServiceIds.map((id) => serviceById.get(id)).filter((service): service is ServiceDto => !!service),
+      ),
+    [selectedServiceIds, serviceById],
+  );
 
   const updateItem = (key: string, patch: Partial<DraftProposalItem>) => {
     onChange(items.map((item) => (item.key === key ? { ...item, ...patch } : item)));
@@ -59,6 +81,16 @@ const ProposalItemsBuilder = ({
   };
 
   const toggleService = (item: DraftProposalItem, serviceId: string) => {
+    const service = serviceById.get(serviceId);
+    const isAdding = !item.serviceIds.includes(serviceId);
+    if (isAdding && service && !isCompatible(service, proposalClassification)) {
+      setNatelBlock({
+        itemKey: item.key,
+        message: `"${service.description}" é ${getClassificationLabel(service.classification)}, mas a proposta já tem serviços ${getClassificationLabel(proposalClassification)}. ${NATEL_MIX_MESSAGE}`,
+      });
+      return;
+    }
+    setNatelBlock(null);
     updateItem(item.key, {
       serviceIds: item.serviceIds.includes(serviceId)
         ? item.serviceIds.filter((id) => id !== serviceId)
@@ -68,6 +100,15 @@ const ProposalItemsBuilder = ({
 
   return (
     <div className="space-y-4">
+      {proposalClassification === "mixed" && (
+        <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
+          {NATEL_MIX_MESSAGE}
+        </p>
+      )}
+      {typeof proposalClassification === "number" && (
+        <NatelPreviewPanel classification={proposalClassification} serviceIds={selectedServiceIds} />
+      )}
+
       {items.length === 0 && (
         <p className="rounded-lg border border-dashed border-border bg-card px-4 py-6 text-center text-sm text-muted-foreground">
           Nenhum item adicionado. Clique em "Adicionar item" para escolher um equipamento.
@@ -203,16 +244,21 @@ const ProposalItemsBuilder = ({
                 {equipmentServices.map((service) => {
                   const isSelected = item.serviceIds.includes(service.id);
                   const price = money(service.price);
+                  const incompatible = !isSelected && !isCompatible(service, proposalClassification);
                   return (
                     <button
                       key={service.id}
                       type="button"
                       disabled={disabled}
                       onClick={() => toggleService(item, service.id)}
+                      aria-disabled={incompatible}
+                      title={incompatible ? NATEL_MIX_MESSAGE : undefined}
                       className={`flex items-start gap-3 rounded-lg border p-3 text-left transition-colors ${
                         isSelected
                           ? "border-foreground bg-accent/50"
-                          : "border-border hover:border-muted-foreground/50"
+                          : incompatible
+                            ? "cursor-not-allowed border-dashed border-border opacity-50"
+                            : "border-border hover:border-muted-foreground/50"
                       }`}
                     >
                       <span
@@ -227,8 +273,9 @@ const ProposalItemsBuilder = ({
                           <span className="text-sm font-medium">{service.description}</span>
                           {price && <span className="shrink-0 text-xs font-semibold">{price}</span>}
                         </span>
-                        <span className="mt-0.5 block text-xs text-muted-foreground">
+                        <span className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                           {getServiceTypeLabel(service.type)} - {service.deadlineDays} dias
+                          <NatelBadge classification={service.classification} />
                         </span>
                       </span>
                     </button>
@@ -236,6 +283,12 @@ const ProposalItemsBuilder = ({
                 })}
               </div>
             </div>
+
+            {natelBlock?.itemKey === item.key && (
+              <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">
+                {natelBlock.message}
+              </p>
+            )}
 
             {canSeePrices && subtotal !== null && item.serviceIds.length > 0 && (
               <div className="mt-4 flex items-center justify-between border-t border-border pt-3 text-sm">

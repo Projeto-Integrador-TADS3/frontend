@@ -163,6 +163,8 @@ export interface ServiceDto {
   type: number | string;
   version?: number;
   roleHours?: ServiceRoleHourDto[];
+  /** Selo NATEL: 1 Rastreável, 2 Acreditado, null sem classificação. */
+  classification?: number | null;
 }
 
 export interface ContactDto {
@@ -248,12 +250,15 @@ export interface CreateServicePayload extends ServicePricingPayload {
   description: string;
   deadlineDays: number;
   type: number;
+  classification?: number | null;
 }
 
 export interface UpdateServicePayload extends ServicePricingPayload {
   description: string;
   deadlineDays: number;
   type: number;
+  /** Ausente mantém; null remove a classificação. */
+  classification?: number | null;
 }
 
 export interface CreateClientPayload {
@@ -376,6 +381,21 @@ export interface ProposalItemServiceDto {
   commercialPriceAtTime?: number;
   commercialWeightAtTime?: number;
   roleHours: ProposalRoleHourDto[];
+  /** Snapshot da classificação NATEL do serviço. */
+  classification?: number | null;
+}
+
+export interface NatelTemplateDto {
+  title: string;
+  statement: string;
+}
+
+/** Selo NATEL derivado das classificações dos serviços (Rastreável x Acreditado). */
+export interface NatelDto {
+  hasSeal: boolean;
+  classification: number | null;
+  label: string;
+  template: NatelTemplateDto | null;
 }
 
 export interface ProposalItemDto {
@@ -468,6 +488,7 @@ export interface ProposalDto {
   events: ProposalEventDto[];
   /** Quem está editando a revisão atual, se houver. */
   editLock?: ProposalEditLockDto | null;
+  natel?: NatelDto | null;
 }
 
 export interface ProposalEditLockDto {
@@ -1134,6 +1155,10 @@ export const createService = async (
     }),
   );
 
+/** Pré-visualiza o selo NATEL dos serviços escolhidos; 400 se misturar classificações. */
+export const getNatelPreview = async (serviceIds: string[]): Promise<NatelDto> =>
+  request<NatelDto>(`/api/services/natel-preview${buildQuery({ serviceIds })}`);
+
 export const updateService = async (
   id: string,
   payload: UpdateServicePayload,
@@ -1468,6 +1493,8 @@ export interface ProposalListItemDto {
   expectedDeliveryAt: string | null;
   /** Dias desde a emissão (até a decisão, se decidida). */
   ageDays: number;
+  natelClassification?: number | null;
+  hasNatelSeal?: boolean;
   laboratoryName?: string;
   certificationBodyName?: string;
   deliverables?: number[];

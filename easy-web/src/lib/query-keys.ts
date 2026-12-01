@@ -33,6 +33,7 @@ export const queryKeys = {
     laboratoriesAll: ["catalog", "laboratories", "all"] as const,
     certificationBodies: ["catalog", "certification-bodies"] as const,
     certificationBodiesAll: ["catalog", "certification-bodies", "all"] as const,
+    natelPreview: (serviceIds: string[]) => ["catalog", "natel-preview", [...serviceIds].sort()] as const,
   },
 };
 

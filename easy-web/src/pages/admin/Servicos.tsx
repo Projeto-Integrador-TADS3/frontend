@@ -29,6 +29,8 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { canManagePricing } from "@/lib/roles";
 import ServicePricingSection, { type ServicePricingForm } from "@/components/service/ServicePricingSection";
+import NatelBadge from "@/components/proposal/NatelBadge";
+import { SERVICE_CLASSIFICATION, normalizeClassification } from "@/lib/natel";
 import { computeFinalPrice, computeTotalHours, isNonNegativeAmount, validateRoleHour } from "@/lib/service-pricing";
 
 const SERVICE_TYPE_EXTERNO = "2";
@@ -39,6 +41,8 @@ type ServiceForm = ServicePricingForm & {
   description: string;
   deadlineDays: string;
   type: string;
+  /** "" = sem classificação NATEL. */
+  classification: string;
 };
 
 const emptyForm: ServiceForm = {
@@ -46,6 +50,7 @@ const emptyForm: ServiceForm = {
   description: "",
   deadlineDays: "",
   type: SERVICE_TYPE_INTERNO,
+  classification: "",
   financialPrice: "",
   commercialPrice: "",
   commercialWeight: "100",
@@ -144,12 +149,7 @@ const Servicos = () => {
     form.type &&
     !isSubmitting;
 
-  const changeType = (type: string) =>
-    setForm((current) => {
-      if (editingService || type !== SERVICE_TYPE_EXTERNO) return { ...current, type };
-      // Novo serviço Externo criado pelo Comercial/Admin: o prazo fica para o Engenheiro definir.
-      return { ...current, type, deadlineDays: "0" };
-    });
+  const changeType = (type: string) => setForm((current) => ({ ...current, type }));
 
   const openCreateForm = () => {
     setForm(
@@ -169,6 +169,7 @@ const Servicos = () => {
       description: service.description,
       deadlineDays: String(service.deadlineDays),
       type: String(Number(service.type)),
+      classification: String(normalizeClassification(service.classification) ?? ""),
       financialPrice: moneyField(service.financialPrice ?? service.price),
       commercialPrice: moneyField(service.commercialPrice ?? service.price),
       commercialWeight: moneyField(service.commercialWeight) || "100",
@@ -232,6 +233,7 @@ const Servicos = () => {
       if (editingServiceId) {
         const payload: UpdateServicePayload = {
           description: form.description.trim(),
+          classification: form.classification === "" ? null : Number(form.classification),
           ...pricing,
           deadlineDays: Number(form.deadlineDays),
           type: Number(form.type),
@@ -245,6 +247,7 @@ const Servicos = () => {
         const payload: CreateServicePayload = {
           equipmentId: form.equipmentId,
           description: form.description.trim(),
+          classification: form.classification === "" ? null : Number(form.classification),
           ...pricing,
           deadlineDays: Number(form.deadlineDays),
           type: Number(form.type),
@@ -386,8 +389,36 @@ const Servicos = () => {
                   className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <option value={SERVICE_TYPE_INTERNO}>Interno</option>
-                  <option value={SERVICE_TYPE_EXTERNO}>Externo</option>
+                  <option value={SERVICE_TYPE_EXTERNO} disabled={canPrice && !editingServiceId}>
+                    Externo
+                  </option>
                 </select>
+                {canPrice && !editingServiceId && (
+                  <p className="text-[11px] text-muted-foreground">
+                    Serviço Externo é cadastrado apenas pelo Engenheiro.
+                  </p>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label className="text-xs font-medium text-muted-foreground" htmlFor="service-classification">
+                  Classificação (selo NATEL)
+                </label>
+                <select
+                  id="service-classification"
+                  value={form.classification}
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, classification: event.target.value }))
+                  }
+                  className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
+                >
+                  <option value="">Sem classificação</option>
+                  <option value={SERVICE_CLASSIFICATION.Rastreavel}>Rastreável</option>
+                  <option value={SERVICE_CLASSIFICATION.Acreditado}>Acreditado</option>
+                </select>
+                <p className="text-[11px] text-muted-foreground">
+                  Rastreáveis e Acreditados não podem ser misturados na mesma proposta.
+                </p>
               </div>
             </div>
 
@@ -512,6 +543,7 @@ const Servicos = () => {
                   >
                     <td className="px-6 py-4 font-medium">
                       {service.description}
+                      <NatelBadge classification={service.classification} compact={false} className="ml-2 align-middle" />
                       {service.version ? (
                         <span className="ml-2 rounded-full border border-border px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">
                           v{service.version}
