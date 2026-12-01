@@ -18,6 +18,7 @@ import PropostaAdmin from "./pages/admin/PropostaAdmin.tsx";
 import NotFound from "./pages/NotFound.tsx";
 import CreateAccount from "./pages/CriarConta.tsx";
 import Clientes from "./pages/admin/Clientes.tsx";
+import Relatorios from "./pages/admin/Relatorios";
 import ClienteDetalhes from "./pages/admin/ClienteDetalhes.tsx";
 import Fabricantes from "./pages/admin/Fabricantes.tsx";
 import OrganismosLaboratorios from "./pages/admin/OrganismosLaboratorios.tsx";
@@ -47,6 +48,7 @@ const App = () => (
               <Route path="/admin/propostas/:id" element={<PropostaAdmin />} />
               <Route path="/admin/clientes" element={<Clientes />} />
               <Route path="/admin/clientes/:id" element={<ClienteDetalhes />} />
+              <Route path="/admin/relatorios" element={<Relatorios />} />
               <Route element={<RequireRole roles={[ROLES.Admin, ROLES.Comercial]} />}>
                 <Route path="/admin/fabricantes" element={<Fabricantes />} />
                 <Route path="/admin/organismos" element={<OrganismosLaboratorios />} />

@@ -26,6 +26,15 @@ interface ProposalItemsBuilderProps {
   disabled?: boolean;
 }
 
+
+const SERVICE_TYPE_EXTERNO = 2;
+const UNPRICED_EXTERNAL_MESSAGE =
+  "serviço Externo ainda sem preço. Peça ao Comercial para precificá-lo em Serviços antes de incluir na proposta.";
+
+/** Externo nasce sem preço (cadastrado pelo Engenheiro) até o Comercial precificar. */
+const isUnpricedExternal = (service: { type?: number | string; price?: number | null }) =>
+  Number(service.type) === SERVICE_TYPE_EXTERNO && typeof service.price === "number" && service.price <= 0;
+
 const fieldClass =
   "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none transition-colors focus:border-foreground disabled:cursor-not-allowed disabled:opacity-60";
 
@@ -83,6 +92,10 @@ const ProposalItemsBuilder = ({
   const toggleService = (item: DraftProposalItem, serviceId: string) => {
     const service = serviceById.get(serviceId);
     const isAdding = !item.serviceIds.includes(serviceId);
+    if (isAdding && service && isUnpricedExternal(service)) {
+      setNatelBlock({ itemKey: item.key, message: `"${service.description}": ${UNPRICED_EXTERNAL_MESSAGE}` });
+      return;
+    }
     if (isAdding && service && !isCompatible(service, proposalClassification)) {
       setNatelBlock({
         itemKey: item.key,
@@ -244,7 +257,9 @@ const ProposalItemsBuilder = ({
                 {equipmentServices.map((service) => {
                   const isSelected = item.serviceIds.includes(service.id);
                   const price = money(service.price);
-                  const incompatible = !isSelected && !isCompatible(service, proposalClassification);
+                  const unpriced = !isSelected && isUnpricedExternal(service);
+                  const incompatible =
+                    unpriced || (!isSelected && !isCompatible(service, proposalClassification));
                   return (
                     <button
                       key={service.id}
@@ -252,7 +267,7 @@ const ProposalItemsBuilder = ({
                       disabled={disabled}
                       onClick={() => toggleService(item, service.id)}
                       aria-disabled={incompatible}
-                      title={incompatible ? NATEL_MIX_MESSAGE : undefined}
+                      title={unpriced ? UNPRICED_EXTERNAL_MESSAGE : incompatible ? NATEL_MIX_MESSAGE : undefined}
                       className={`flex items-start gap-3 rounded-lg border p-3 text-left transition-colors ${
                         isSelected
                           ? "border-foreground bg-accent/50"
@@ -271,7 +286,11 @@ const ProposalItemsBuilder = ({
                       <span className="min-w-0 flex-1">
                         <span className="flex items-start justify-between gap-2">
                           <span className="text-sm font-medium">{service.description}</span>
-                          {price && <span className="shrink-0 text-xs font-semibold">{price}</span>}
+                          {unpriced ? (
+                            <span className="shrink-0 text-xs font-semibold text-amber-600">Aguardando preço</span>
+                          ) : (
+                            price && <span className="shrink-0 text-xs font-semibold">{price}</span>
+                          )}
                         </span>
                         <span className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                           {getServiceTypeLabel(service.type)} - {service.deadlineDays} dias
