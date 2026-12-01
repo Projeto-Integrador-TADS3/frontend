@@ -10,8 +10,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import ProposalItemsBuilder from "@/components/ProposalItemsBuilder";
+import DocumentTextsSection, { DOCUMENT_TEXTS_SECTION_ID } from "@/components/proposal/DocumentTextsSection";
+import { focusField, showApiErrorToast, showIssuesToast, showSuccessToast } from "@/components/proposal/form-toasts";
 import { CommercialFields, DeliveryFields, RequestFields } from "@/components/proposal/ProposalDetailsForm";
 import { useAuth } from "@/contexts/AuthContext";
+import { useDocumentTextsDraft } from "@/hooks/use-document-texts-draft";
 import { useProposalEditLock } from "@/hooks/use-proposal-edit-lock";
 import {
   createProposalRevision,
@@ -19,9 +22,12 @@ import {
   getClient,
   getEquipments,
   getLaboratories,
+  getProposalDocument,
+  getProposalDocumentModel,
   getServices,
   getUsers,
   isLockActive,
+  PROPOSAL_LANGUAGE_LABELS,
   ProposalDto,
 } from "@/lib/catalog";
 import {
@@ -29,17 +35,22 @@ import {
   draftItemsFromProposal,
   draftItemsToPayload,
   draftTotal,
-  validateDraftItems,
+  listDraftItemIssues,
 } from "@/lib/proposal-draft";
 import {
   createDetailsDraft,
   detailsDraftFromProposal,
   detailsDraftToPayload,
-  validateDetailsDraft,
+  listDetailsIssues,
   type ProposalDetailsDraft,
 } from "@/lib/proposal-details-draft";
+import { draftFromDocument, draftFromTexts, draftToRequest, listDraftIssues, textsForLanguage } from "@/lib/proposal-document";
+import { detailsIssueTarget, firstIssueTarget, toIssues } from "@/lib/proposal-form-feedback";
 import { queryKeys } from "@/lib/query-keys";
 import { isAdmin as isAdminRole } from "@/lib/roles";
+
+const REASON_FIELD_ID = "revisionReason";
+const ITEMS_SECTION_ID = "revision-items";
 
 const DialogSection = ({ title, children }: { title: string; children: ReactNode }) => (
   <section className="space-y-3">
@@ -73,8 +84,7 @@ const ProposalRevisionDialog = ({
   const [notes, setNotes] = useState("");
   const [revisionReason, setRevisionReason] = useState("");
   const [details, setDetails] = useState<ProposalDetailsDraft>(() => createDetailsDraft());
-  const [errorMessage, setErrorMessage] = useState("");
-  const patchDetails = (patch: Partial<ProposalDetailsDraft>) => setDetails((current) => ({ ...current, ...patch }));
+  const [documentsOpen, setDocumentsOpen] = useState(false);
 
   const equipmentsQuery = useQuery({
     queryKey: queryKeys.catalog.equipments,
@@ -103,6 +113,61 @@ const ProposalRevisionDialog = ({
     enabled: open,
   });
   const usersQuery = useQuery({ queryKey: queryKeys.users, queryFn: getUsers, enabled: open && isAdmin });
+
+  // Textos e cláusulas do documento: o que a revisão vai herdar (ajuste da revisão atual) e o modelo da empresa.
+  const documentQuery = useQuery({
+    queryKey: queryKeys.proposalDocument(proposal.id),
+    queryFn: () => getProposalDocument(proposal.id),
+    enabled: open,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  const modelQuery = useQuery({
+    queryKey: queryKeys.proposalDocumentModel,
+    queryFn: getProposalDocumentModel,
+    enabled: open,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  const currentDocument = documentQuery.data;
+  const model = modelQuery.data;
+  const originalLanguage = Number(proposal.language);
+  const sameLanguage = details.language === originalLanguage;
+
+  // No mesmo idioma vale o texto da revisão atual (congelado, se houver); em outro idioma, o modelo da empresa.
+  const baselineTexts = useMemo(
+    () =>
+      sameLanguage
+        ? currentDocument?.template.texts
+        : model
+          ? textsForLanguage(model.texts, details.language)
+          : undefined,
+    [sameLanguage, currentDocument, model, details.language],
+  );
+  const initialDocumentDraft = useMemo(
+    () =>
+      !baselineTexts
+        ? undefined
+        : sameLanguage && currentDocument
+          ? draftFromDocument(currentDocument)
+          : draftFromTexts(baselineTexts),
+    [baselineTexts, sameLanguage, currentDocument],
+  );
+  const documentTexts = useDocumentTextsDraft(details.language, initialDocumentDraft);
+
+  const patchDetails = (patch: Partial<ProposalDetailsDraft>) => {
+    const changesLanguage = patch.language !== undefined && patch.language !== details.language;
+    if (
+      changesLanguage &&
+      documentTexts.dirty &&
+      !window.confirm(
+        "Trocar o idioma da proposta descarta os ajustes que você fez nos textos e cláusulas do documento, porque eles valem para um idioma só. Continuar?",
+      )
+    ) {
+      return;
+    }
+    setDetails((current) => ({ ...current, ...patch }));
+  };
 
   const laboratories = useMemo(
     () => (laboratoriesQuery.data ?? []).filter((lab) => lab.isActive || lab.id === details.laboratoryId),
@@ -137,7 +202,8 @@ const ProposalRevisionDialog = ({
       setNotes(proposal.notes ?? "");
       setDetails(detailsDraftFromProposal(proposal));
       setRevisionReason("");
-      setErrorMessage("");
+      documentTexts.reset();
+      setDocumentsOpen(false);
       setOpen(true);
     } catch (error) {
       onBlocked(error instanceof Error ? error.message : "Não foi possível abrir a edição.");
@@ -152,6 +218,12 @@ const ProposalRevisionDialog = ({
     setOpen(false);
   };
 
+  // Só envia o ajuste dos textos se a pessoa mudou algo: sem ele, a revisão herda o da revisão atual.
+  const documentOverride =
+    documentTexts.draft && baselineTexts && initialDocumentDraft
+      ? draftToRequest(documentTexts.draft, baselineTexts, initialDocumentDraft)
+      : undefined;
+
   const mutation = useMutation({
     mutationFn: () =>
       createProposalRevision(proposal.id, {
@@ -161,6 +233,7 @@ const ProposalRevisionDialog = ({
         revisionReason: revisionReason.trim(),
         items: draftItemsToPayload(items),
         ...detailsDraftToPayload(details, { isAdmin }),
+        documentOverride,
       }),
     onSuccess: (revision) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.proposals });
@@ -168,32 +241,37 @@ const ProposalRevisionDialog = ({
       queryClient.invalidateQueries({ queryKey: queryKeys.proposalRevisionsRoot });
       queryClient.invalidateQueries({ queryKey: queryKeys.clientOverview(proposal.clientId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.dashboard });
+      queryClient.invalidateQueries({ queryKey: queryKeys.proposalDocumentRoot });
       editLock.forget();
       setOpen(false);
+      showSuccessToast("Revisão criada", revision.displayCode || revision.code);
       onCreated(revision);
     },
-    onError: (error) =>
-      setErrorMessage(
-        error instanceof Error ? error.message : "Não foi possível criar a revisão.",
-      ),
+    onError: (error) => showApiErrorToast(error, "Não foi possível criar a revisão."),
   });
 
   const handleSubmit = () => {
-    setErrorMessage("");
-    if (!revisionReason.trim()) {
-      setErrorMessage("Informe o motivo da revisão.");
-      return;
-    }
-    const validation =
-      validateDraftItems(items) ??
-      validateDetailsDraft(details, {
-        total,
-        activeLaboratories: laboratories.length,
-        clientDefaultTerms: clientQuery.data?.defaultPaymentTerms,
-        allowEmptyRequestedAt: !proposal.requestedAt,
-      });
-    if (validation) {
-      setErrorMessage(validation);
+    const documentIssues =
+      documentTexts.dirty && documentTexts.draft && model ? listDraftIssues(documentTexts.draft, model.allowedTokens) : [];
+    const issues = [
+      ...toIssues(revisionReason.trim() ? [] : ["Informe o motivo da revisão."], REASON_FIELD_ID),
+      ...toIssues(listDraftItemIssues(items), ITEMS_SECTION_ID),
+      ...toIssues(
+        listDetailsIssues(details, {
+          total,
+          activeLaboratories: laboratories.length,
+          clientDefaultTerms: clientQuery.data?.defaultPaymentTerms,
+          allowEmptyRequestedAt: !proposal.requestedAt,
+        }),
+        detailsIssueTarget,
+      ),
+      ...toIssues(documentIssues, DOCUMENT_TEXTS_SECTION_ID),
+    ];
+    if (issues.length > 0) {
+      showIssuesToast("Confira antes de criar a revisão", issues.map((issue) => issue.message));
+      const target = firstIssueTarget(issues);
+      if (target === DOCUMENT_TEXTS_SECTION_ID) setDocumentsOpen(true);
+      window.requestAnimationFrame(() => focusField(target));
       return;
     }
     mutation.mutate();
@@ -220,13 +298,19 @@ const ProposalRevisionDialog = ({
         disabled={opening || (lockedByOther && !canTakeOver)}
         title={lockedByOther ? `${holder?.userName} está editando esta proposta` : undefined}
         onClick={startEditing}
-        className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
+        className="inline-flex items-center gap-2 rounded-lg border border-input px-4 py-2 text-sm font-semibold transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
       >
         {lockedByOther ? <Lock className="h-4 w-4" /> : <GitBranchPlus className="h-4 w-4" />}
         {triggerLabel}
       </button>
       <Dialog open={open} onOpenChange={(next) => !next && close()}>
-        <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
+        <DialogContent
+          className="max-h-[90vh] max-w-4xl overflow-y-auto"
+          // Clicar no aviso (toast) não pode contar como clique fora e fechar a janela.
+          onInteractOutside={(event) => {
+            if ((event.target as HTMLElement | null)?.closest?.("[data-sonner-toaster]")) event.preventDefault();
+          }}
+        >
           <DialogHeader>
             <DialogTitle>Nova revisão de {proposal.displayCode || proposal.code}</DialogTitle>
             <DialogDescription>
@@ -237,13 +321,14 @@ const ProposalRevisionDialog = ({
 
           <div className="space-y-5">
             <div>
-              <label className="mb-1.5 block text-sm font-medium">Motivo da revisão</label>
+              <label htmlFor={REASON_FIELD_ID} className="mb-1.5 block text-sm font-medium">Motivo da revisão</label>
               <textarea
+                id={REASON_FIELD_ID}
                 rows={2}
                 value={revisionReason}
                 onChange={(event) => setRevisionReason(event.target.value)}
                 placeholder="Ex.: cliente pediu inclusão de mais 20 equipamentos"
-                className="w-full resize-none rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
+                className="w-full resize-none rounded-lg border border-input bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
               />
             </div>
 
@@ -253,7 +338,7 @@ const ProposalRevisionDialog = ({
                 <select
                   value={contactId}
                   onChange={(event) => setContactId(event.target.value)}
-                  className="w-full rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
+                  className="w-full rounded-lg border border-input bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
                 >
                   <option value="">Contato principal (padrão)</option>
                   {contacts.map((contact) => (
@@ -269,7 +354,7 @@ const ProposalRevisionDialog = ({
                 <input
                   value={notes}
                   onChange={(event) => setNotes(event.target.value)}
-                  className="w-full rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
+                  className="w-full rounded-lg border border-input bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
                 />
               </div>
             </div>
@@ -288,13 +373,15 @@ const ProposalRevisionDialog = ({
               {isLoading ? (
                 <p className="py-6 text-center text-sm text-muted-foreground">Carregando catálogo...</p>
               ) : (
-                <ProposalItemsBuilder
-                  items={items}
-                  onChange={setItems}
-                  equipments={equipmentsQuery.data ?? []}
-                  services={servicesQuery.data ?? []}
-                  disabled={mutation.isPending}
-                />
+                <div id={ITEMS_SECTION_ID} className="scroll-mt-4">
+                  <ProposalItemsBuilder
+                    items={items}
+                    onChange={setItems}
+                    equipments={equipmentsQuery.data ?? []}
+                    services={servicesQuery.data ?? []}
+                    disabled={mutation.isPending}
+                  />
+                </div>
               )}
             </DialogSection>
 
@@ -317,24 +404,43 @@ const ProposalRevisionDialog = ({
               />
             </DialogSection>
 
+            <DocumentTextsSection
+              open={documentsOpen}
+              onOpenChange={setDocumentsOpen}
+              loading={documentQuery.isLoading || modelQuery.isLoading}
+              error={
+                (sameLanguage ? documentQuery.error : modelQuery.error) instanceof Error
+                  ? ((sameLanguage ? documentQuery.error : modelQuery.error) as Error).message
+                  : undefined
+              }
+              notConfigured={!!model && !model.isConfigured}
+              texts={baselineTexts}
+              allowedTokens={model?.allowedTokens ?? currentDocument?.allowedTokens ?? []}
+              deliverables={details.deliverables}
+              draft={documentTexts.draft}
+              onChange={documentTexts.setDraft}
+              onRestoreModel={() => baselineTexts && documentTexts.setDraft(draftFromTexts(baselineTexts))}
+              disabled={mutation.isPending}
+              hint={
+                sameLanguage
+                  ? `Textos em ${PROPOSAL_LANGUAGE_LABELS[details.language] ?? "Português"}. Já vêm os ajustes da revisão atual, que a nova revisão herda; mude só o que precisar.`
+                  : `Textos em ${PROPOSAL_LANGUAGE_LABELS[details.language] ?? "Português"}, do modelo da empresa: ao trocar o idioma, a revisão não herda os ajustes da atual.`
+              }
+            />
+
             {lockLost && (
               <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
                 {editLock.lostMessage} Esta revisão não pode mais ser salva.
               </p>
             )}
 
-            {errorMessage && (
-              <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
-                {errorMessage}
-              </p>
-            )}
           </div>
 
           <DialogFooter className="mt-4">
             <button
               type="button"
               onClick={close}
-              className="rounded-lg border border-border px-5 py-2.5 text-sm font-medium transition-colors hover:bg-accent"
+              className="rounded-lg border border-input px-5 py-2.5 text-sm font-medium transition-colors hover:bg-accent"
             >
               Cancelar
             </button>

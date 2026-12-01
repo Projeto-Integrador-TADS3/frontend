@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, CheckCircle, Lock, Trash2, XCircle } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CheckCircle, FileDown, Lock, Trash2, XCircle } from "lucide-react";
 import AdminLayout from "@/components/AdminLayout";
 import InfoRow from "@/components/InfoRow";
 import DeliverableChips from "@/components/proposal/DeliverableChips";
@@ -207,6 +207,15 @@ const ProposalDetailView = ({ proposalId, basePath, backTo }: ProposalDetailView
               )}
             </div>
             <div className="flex flex-wrap gap-2">
+              {canManage && (
+                <Link
+                  to={`/propostas/${proposal.id}/documento`}
+                  className="inline-flex items-center gap-2 rounded-lg border border-input px-4 py-2 text-sm font-semibold transition-colors hover:bg-accent"
+                >
+                  <FileDown className="h-4 w-4" />
+                  Gerar proposta
+                </Link>
+              )}
               {canManage && isCurrent && Number(proposal.status) === 1 && (
                 <ShareLinkButton proposalId={proposal.id} />
               )}
@@ -299,7 +308,7 @@ const ProposalDetailView = ({ proposalId, basePath, backTo }: ProposalDetailView
                   disabled={stageMutation.isPending || lockedByOther}
                   title={lockedTitle}
                   onChange={(event) => stageMutation.mutate(Number(event.target.value))}
-                  className="rounded-lg border border-border bg-background px-4 py-2 text-sm outline-none transition-colors focus:border-foreground disabled:cursor-not-allowed disabled:opacity-60"
+                  className="rounded-lg border border-input bg-background px-4 py-2 text-sm outline-none transition-colors focus:border-foreground disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {Object.entries(PROPOSAL_STAGE_LABELS).map(([value, label]) => (
                     <option key={value} value={value}>

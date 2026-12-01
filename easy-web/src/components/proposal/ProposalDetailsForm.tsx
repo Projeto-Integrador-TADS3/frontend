@@ -16,6 +16,7 @@ import {
   CERTIFICATION_BODY_TYPE,
   CERTIFICATION_BODY_TYPE_LABELS,
   createCertificationBody,
+  DELIVERABLE_HINTS,
   DELIVERABLE_LABELS,
   DISCOUNT_TYPE,
   formatCurrency,
@@ -140,7 +141,7 @@ export const RequestFields = ({
         </Field>
 
         {laboratories.length > 1 && (
-          <Field label="Laboratório" htmlFor="laboratoryId">
+          <Field label="Laboratório" htmlFor="laboratoryId" hint="Laboratório que executa os serviços desta proposta.">
             <select
               id="laboratoryId"
               value={draft.laboratoryId}
@@ -158,7 +159,7 @@ export const RequestFields = ({
           </Field>
         )}
         {laboratories.length === 1 && (
-          <Field label="Laboratório" hint="Único laboratório ativo, escolhido automaticamente.">
+          <Field label="Laboratório" hint="Laboratório que executa os serviços desta proposta. É o único ativo, por isso já vem escolhido.">
             <p className="rounded-lg border border-dashed border-border px-4 py-2.5 text-sm">
               {selectedLab?.name ?? laboratories[0].name}
             </p>
@@ -171,7 +172,7 @@ export const RequestFields = ({
           <span>
             <span className="block text-sm font-medium">Solicitada via organismo certificador</span>
             <span className="block text-xs text-muted-foreground">
-              OCD, OCP ou outro organismo que pediu a proposta em nome do cliente.
+              Marque quando quem pediu a proposta foi um organismo certificador (OCD, OCP ou outro), e não o cliente direto. O organismo e a referência do pedido ficam gravados na proposta.
             </span>
           </span>
           <Switch
@@ -420,6 +421,8 @@ const LanguageToggle = ({
   </div>
 );
 
+const deliverableOptions = Object.entries(DELIVERABLE_LABELS);
+
 export const DeliveryFields = ({ draft, onChange, disabled }: { draft: ProposalDetailsDraft; onChange: Patch; disabled?: boolean }) => {
   const [expanded, setExpanded] = useState(false);
   // Também abre quando o idioma do resultado chega preenchido (revisão, repetir, rascunho).
@@ -435,8 +438,12 @@ export const DeliveryFields = ({ draft, onChange, disabled }: { draft: ProposalD
     <div className="space-y-5">
       <div>
         <span className={labelClass}>O que será entregue ao cliente</span>
-        <div className="flex flex-wrap gap-2">
-          {Object.entries(DELIVERABLE_LABELS).map(([key, text]) => {
+        <p className="mb-2 text-xs text-muted-foreground">
+          Marque o que o cliente recebe ao final do serviço. Cada item marcado aparece na seção “Entregáveis” do
+          documento da proposta. O Selo e o Certificado Anatel também incluem, no documento, o aviso da homologação Anatel.
+        </p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {deliverableOptions.map(([key, text], index) => {
             const value = Number(key);
             const active = draft.deliverables.includes(value);
             return (
@@ -447,13 +454,29 @@ export const DeliveryFields = ({ draft, onChange, disabled }: { draft: ProposalD
                 disabled={disabled}
                 onClick={() => toggle(value)}
                 className={cn(
-                  "rounded-full border px-4 py-1.5 text-sm transition-colors",
+                  "flex items-start gap-3 rounded-xl border px-4 py-3 text-left transition-colors",
+                  // Quantidade ímpar: o último cartão ocupa a linha toda, sem deixar um buraco na grade de 2 colunas.
+                  deliverableOptions.length % 2 === 1 && index === deliverableOptions.length - 1 && "sm:col-span-2",
                   active
                     ? "border-foreground bg-foreground text-background"
-                    : "border-border text-muted-foreground hover:border-foreground/50 hover:text-foreground",
+                    : "border-input text-foreground hover:border-foreground/60",
                 )}
               >
-                {text}
+                <span
+                  aria-hidden
+                  className={cn(
+                    "mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px] font-bold",
+                    active ? "border-background bg-background text-foreground" : "border-input",
+                  )}
+                >
+                  {active ? "✓" : ""}
+                </span>
+                <span>
+                  <span className="block text-sm font-semibold">{text}</span>
+                  <span className={cn("block text-xs", active ? "text-background/80" : "text-muted-foreground")}>
+                    {DELIVERABLE_HINTS[value]}
+                  </span>
+                </span>
               </button>
             );
           })}
@@ -466,6 +489,7 @@ export const DeliveryFields = ({ draft, onChange, disabled }: { draft: ProposalD
       <div className="flex flex-wrap items-end gap-6">
         <div>
           <span className={labelClass}>Idioma da proposta</span>
+          <p className="mb-1.5 max-w-xs text-xs text-muted-foreground">Língua do documento que o cliente recebe.</p>
           <LanguageToggle
             label="Idioma da proposta"
             value={draft.language}
@@ -479,6 +503,7 @@ export const DeliveryFields = ({ draft, onChange, disabled }: { draft: ProposalD
         {showResultLanguage ? (
           <div>
             <span className={labelClass}>Idioma do resultado</span>
+            <p className="mb-1.5 max-w-xs text-xs text-muted-foreground">Língua dos certificados e relatórios entregues.</p>
             <div className="flex items-center gap-3">
               <LanguageToggle
                 label="Idioma do resultado"
@@ -505,7 +530,7 @@ export const DeliveryFields = ({ draft, onChange, disabled }: { draft: ProposalD
             onClick={() => setExpanded(true)}
             className="pb-2 text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
           >
-            Resultado em outro idioma
+            Certificados em outro idioma
           </button>
         )}
       </div>

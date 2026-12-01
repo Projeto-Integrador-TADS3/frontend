@@ -131,7 +131,7 @@ const EngineeringDashboard = ({ headerExtra }: EngineeringDashboardProps) => {
         actions={
           <Link
             to={openHref({}, "delivery")}
-            className="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium transition-colors hover:bg-accent"
+            className="inline-flex h-9 items-center gap-2 rounded-lg border border-input px-3 text-sm font-medium transition-colors hover:bg-accent"
           >
             <ListFilter className="h-4 w-4" />
             Ver em execução

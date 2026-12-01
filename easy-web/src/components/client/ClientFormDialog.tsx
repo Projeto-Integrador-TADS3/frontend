@@ -70,7 +70,7 @@ const formFromClient = (client: ClientDto | null): ClientForm =>
     : emptyForm;
 
 const inputClass =
-  "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-foreground";
+  "w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus:border-foreground";
 
 const Field = ({
   label,
@@ -86,7 +86,7 @@ const Field = ({
   <div className={`flex flex-col gap-1 ${className ?? ""}`}>
     <label className="text-xs font-medium text-muted-foreground">
       {label}
-      {required && <span className="text-red-500"> *</span>}
+      {required && <span className="text-red-600"> *</span>}
     </label>
     {children}
   </div>
@@ -279,12 +279,12 @@ const ClientFormBody = ({
         <section>
           <div className="mb-3 flex items-center justify-between gap-3">
             <h3 className="text-sm font-semibold">
-              Contatos <span className="text-red-500">*</span>
+              Contatos <span className="text-red-600">*</span>
             </h3>
             <button
               type="button"
               onClick={() => setContacts((current) => [...current, newContact()])}
-              className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-xs font-medium transition-colors hover:bg-accent"
+              className="inline-flex items-center gap-1.5 rounded-md border border-input px-2.5 py-1 text-xs font-medium transition-colors hover:bg-accent"
             >
               <Plus className="h-3.5 w-3.5" />
               Adicionar contato
@@ -366,7 +366,7 @@ const ClientFormBody = ({
         <button
           type="button"
           onClick={onClose}
-          className="rounded-lg border border-border px-5 py-2.5 text-sm font-medium transition-colors hover:bg-accent"
+          className="rounded-lg border border-input px-5 py-2.5 text-sm font-medium transition-colors hover:bg-accent"
         >
           Cancelar
         </button>

@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 
 /** Shared look of every control in the filters bar. */
 export const filterTriggerClass =
-  "inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm transition-colors hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex h-9 items-center gap-2 rounded-lg border border-input bg-background px-3 text-sm transition-colors hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50";
 
 export interface SearchableOption {
   value: string;

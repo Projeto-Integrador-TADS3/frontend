@@ -35,6 +35,7 @@ const navItems = [
   { label: "Análises Críticas", icon: ShieldAlert, to: "/admin/analises-criticas" },
   { label: "Serviços", icon: Wrench, to: "/admin/servicos" },
   { label: "Equipamentos", icon: Monitor, to: "/admin/equipamentos" },
+  { label: "Modelo da proposta", icon: FileText, to: "/admin/modelo-proposta" },
   { label: "Usuários", icon: Users, to: "/admin/usuarios" },
   { label: "Histórico", icon: History, to: "/admin/historico" },
 ];
@@ -64,7 +65,7 @@ const AdminLayout = ({ children, title }: AdminLayoutProps) => {
 
   const visibleNavItems = navItems.filter((item) => {
     if (item.to === "/admin/fabricantes" || item.to === "/admin/organismos") return !isEngenheiro(session?.user.role);
-    if (item.to === "/admin/historico" || item.to === "/admin/usuarios") return isAdmin(session?.user.role);
+    if (item.to === "/admin/historico" || item.to === "/admin/usuarios" || item.to === "/admin/modelo-proposta") return isAdmin(session?.user.role);
     return true;
   });
 
@@ -103,7 +104,7 @@ const AdminLayout = ({ children, title }: AdminLayoutProps) => {
               {item.to === "/admin" ? (
                 <span className="flex min-w-0 flex-1 items-baseline justify-between gap-2">
                   {item.label}
-                  <span className="truncate text-[10px] font-normal opacity-70">{dashboardSubtitle}</span>
+                  <span className="truncate text-[10px] font-normal opacity-85">{dashboardSubtitle}</span>
                 </span>
               ) : (
                 item.label

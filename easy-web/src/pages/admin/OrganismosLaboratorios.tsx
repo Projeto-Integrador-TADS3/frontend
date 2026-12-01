@@ -26,11 +26,11 @@ import { queryKeys } from "@/lib/query-keys";
 import { canManageCertificationBodies, isAdmin } from "@/lib/roles";
 
 const inputClass =
-  "w-full rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground";
+  "w-full rounded-lg border border-input bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground";
 const primaryButton =
   "inline-flex items-center justify-center gap-2 rounded-lg bg-foreground px-5 py-2.5 text-sm font-semibold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40";
 const secondaryButton =
-  "rounded-lg border border-border px-5 py-2.5 text-sm font-medium transition-colors hover:bg-accent";
+  "rounded-lg border border-input px-5 py-2.5 text-sm font-medium transition-colors hover:bg-accent";
 const iconButton =
   "rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground";
 const dangerIconButton =
@@ -70,7 +70,7 @@ const SearchBox = ({
   onChange: (value: string) => void;
   placeholder: string;
 }) => (
-  <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2.5 md:w-80">
+  <div className="flex items-center gap-2 rounded-lg border border-input bg-card px-4 py-2.5 md:w-80">
     <Search className="h-4 w-4 text-muted-foreground" />
     <input
       type="text"

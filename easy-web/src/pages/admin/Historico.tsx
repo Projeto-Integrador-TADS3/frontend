@@ -3,6 +3,13 @@ import { useSearchParams } from "react-router-dom";
 import AdminLayout from "@/components/AdminLayout";
 import { ChevronLeft, ChevronRight, History, Search, X } from "lucide-react";
 import {
+  buildAuditSearchText,
+  formatAuditDateTime,
+  formatAuditValue,
+  getAuditPropertyLabel,
+  isHiddenAuditRow,
+} from "@/lib/audit-format";
+import {
   AUDIT_ENTITIES,
   AuditLogDto,
   getAuditActionClass,
@@ -18,18 +25,48 @@ const ENTITY_FILTER_OPTIONS = [
 
 const PAGE_SIZE = 50;
 
-const formatDateTime = (value: string) => new Date(value).toLocaleString("pt-BR");
-
 const matchesSearch = (log: AuditLogDto, term: string) =>
-  [
-    getAuditEntityLabel(log.entityName),
-    log.propertyName,
-    log.oldValue,
-    log.newValue,
-    log.changedByUserName,
-  ]
-    .filter(Boolean)
-    .some((value) => value!.toLowerCase().includes(term));
+  buildAuditSearchText(log, getAuditEntityLabel(log.entityName)).includes(term);
+
+/** Um lado da alteração: valor traduzido, resumo neutro para JSON e "ver mais" para texto longo. */
+const AuditValue = ({
+  propertyName,
+  raw,
+  className,
+}: {
+  propertyName: string;
+  raw: string | null;
+  className?: string;
+}) => {
+  const [expanded, setExpanded] = useState(false);
+  const value = formatAuditValue(propertyName, raw);
+
+  if (value.kind === "empty") {
+    return <span className="italic text-muted-foreground">vazio</span>;
+  }
+  if (value.kind === "structured") {
+    return <span className="italic text-muted-foreground">{value.text}</span>;
+  }
+  if (value.kind === "long") {
+    return (
+      <span>
+        <span className={`whitespace-pre-wrap break-words ${className ?? ""}`}>{expanded ? value.full : value.text}</span>{" "}
+        <button
+          type="button"
+          onClick={() => setExpanded((current) => !current)}
+          className="text-xs font-medium text-foreground underline underline-offset-2"
+        >
+          {expanded ? "ver menos" : "ver mais"}
+        </button>
+      </span>
+    );
+  }
+  return (
+    <span className={className} title={value.full}>
+      {value.text}
+    </span>
+  );
+};
 
 const Historico = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -100,7 +137,9 @@ const Historico = () => {
   );
 
   const term = search.trim().toLowerCase();
-  const visibleLogs = term ? logs.filter((log) => matchesSearch(log, term)) : logs;
+  // Colunas técnicas (JSON, segredos) nunca aparecem; linhas antigas ainda existem no banco.
+  const readableLogs = useMemo(() => logs.filter((log) => !isHiddenAuditRow(log)), [logs]);
+  const visibleLogs = term ? readableLogs.filter((log) => matchesSearch(log, term)) : readableLogs;
 
   const canGoPrevious = page > 1;
   const canGoNext = logs.length === PAGE_SIZE;
@@ -115,13 +154,13 @@ const Historico = () => {
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2.5 md:w-72">
+        <div className="flex items-center gap-2 rounded-lg border border-input bg-card px-4 py-2.5 md:w-80">
           <Search className="h-4 w-4 text-muted-foreground" />
           <input
             type="text"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Buscar nesta página (campo, valor, usuário)..."
+            placeholder="Buscar campo, valor ou usuário..."
             className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
           />
         </div>
@@ -129,7 +168,7 @@ const Historico = () => {
         <select
           value={entityName}
           onChange={(event) => updateFilter("entityName", event.target.value)}
-          className="rounded-lg border border-border bg-card px-3 py-2.5 text-sm outline-none"
+          className="rounded-lg border border-input bg-card px-3 py-2.5 text-sm outline-none"
         >
           {ENTITY_FILTER_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
@@ -143,14 +182,14 @@ const Historico = () => {
           value={entityId}
           onChange={(event) => updateFilter("entityId", event.target.value)}
           placeholder="Filtrar por ID do registro..."
-          className="w-72 rounded-lg border border-border bg-card px-3 py-2.5 text-sm outline-none placeholder:text-muted-foreground"
+          className="w-72 rounded-lg border border-input bg-card px-3 py-2.5 text-sm outline-none placeholder:text-muted-foreground"
         />
 
         {hasFilters && (
           <button
             type="button"
             onClick={clearFilters}
-            className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            className="flex items-center gap-1.5 rounded-lg border border-input px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
             <X className="h-3.5 w-3.5" />
             Limpar filtros
@@ -166,15 +205,23 @@ const Historico = () => {
 
       <div className="rounded-xl border border-border bg-card">
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full min-w-[960px] table-fixed text-sm">
+            <colgroup>
+              <col className="w-36" />
+              <col className="w-44" />
+              <col className="w-28" />
+              <col className="w-52" />
+              <col />
+              <col className="w-40" />
+            </colgroup>
             <thead>
               <tr className="border-b border-border text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                <th className="px-6 py-4">Data/Hora</th>
-                <th className="px-6 py-4">Entidade</th>
-                <th className="px-6 py-4">Ação</th>
-                <th className="px-6 py-4">Campo</th>
-                <th className="px-6 py-4">Alteração</th>
-                <th className="px-6 py-4">Usuário</th>
+                <th className="px-4 py-3">Data/Hora</th>
+                <th className="px-4 py-3">Entidade</th>
+                <th className="px-4 py-3">Ação</th>
+                <th className="px-4 py-3">Campo</th>
+                <th className="px-4 py-3">Alteração</th>
+                <th className="px-4 py-3">Usuário</th>
               </tr>
             </thead>
             <tbody>
@@ -198,32 +245,40 @@ const Historico = () => {
                 visibleLogs.map((log) => (
                   <tr
                     key={log.id}
-                    className="border-b border-border last:border-0 transition-colors hover:bg-accent/30"
+                    className="border-b border-border align-top last:border-0 transition-colors hover:bg-accent/30"
                   >
-                    <td className="whitespace-nowrap px-6 py-4 text-muted-foreground">
-                      {formatDateTime(log.changedAt)}
+                    <td className="whitespace-nowrap px-4 py-3 tabular-nums text-muted-foreground">
+                      {formatAuditDateTime(log.changedAt)}
                     </td>
-                    <td className="px-6 py-4 font-medium">{getAuditEntityLabel(log.entityName)}</td>
-                    <td className="px-6 py-4">
+                    <td className="px-4 py-3 font-medium">{getAuditEntityLabel(log.entityName)}</td>
+                    <td className="px-4 py-3">
                       <span
                         className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${getAuditActionClass(log.action)}`}
                       >
                         {getAuditActionLabel(log.action)}
                       </span>
                     </td>
-                    <td className="px-6 py-4 text-muted-foreground">{log.propertyName ?? "—"}</td>
-                    <td className="max-w-96 px-6 py-4 text-muted-foreground">
+                    <td className="break-words px-4 py-3">
+                      {log.propertyName ? getAuditPropertyLabel(log.entityName, log.propertyName) : "—"}
+                    </td>
+                    <td className="break-words px-4 py-3 align-top">
                       {log.propertyName ? (
-                        <span className="break-words">
-                          <span className="line-through">{log.oldValue || "vazio"}</span>
-                          {" → "}
-                          <span className="text-foreground">{log.newValue || "vazio"}</span>
+                        <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                          <AuditValue
+                            propertyName={log.propertyName}
+                            raw={log.oldValue}
+                            className="text-muted-foreground line-through"
+                          />
+                          <span aria-hidden="true" className="text-muted-foreground">
+                            →
+                          </span>
+                          <AuditValue propertyName={log.propertyName} raw={log.newValue} className="text-foreground" />
                         </span>
                       ) : (
-                        "—"
+                        <span className="text-muted-foreground">—</span>
                       )}
                     </td>
-                    <td className="px-6 py-4 text-muted-foreground">{log.changedByUserName}</td>
+                    <td className="break-words px-4 py-3 text-muted-foreground">{log.changedByUserName}</td>
                   </tr>
                 ))}
             </tbody>

@@ -9,6 +9,14 @@ export const queryKeys = {
   proposalRoot: ["proposal"] as const,
   proposalRevisions: (id: string) => ["proposal-revisions", id] as const,
   proposalRevisionsRoot: ["proposal-revisions"] as const,
+  proposalDocument: (id: string) => ["proposal-document", id] as const,
+  /** Raiz: invalidar também atualiza o documento de todas as propostas abertas. */
+  proposalDocumentRoot: ["proposal-document"] as const,
+  publicProposalDocument: (token: string) => ["public-proposal-document", token] as const,
+  /** Modelo atual da empresa, lido pelo Comercial ao ajustar os textos de uma proposta. */
+  proposalDocumentModel: ["proposal-document-model"] as const,
+  proposalDocumentSettings: ["proposal-document-settings"] as const,
+  proposalDocumentVersions: (currentVersion: number | null) => ["proposal-document-settings", "versions", currentVersion] as const,
   clients: ["clients"] as const,
   client: (id: string) => ["client", id] as const,
   users: ["users"] as const,

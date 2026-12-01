@@ -256,7 +256,7 @@ const Servicos = () => {
                     setForm((current) => ({ ...current, equipmentId: event.target.value }))
                   }
                   disabled={!!editingServiceId}
-                  className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded-lg border border-input bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <option value="">Selecione um equipamento</option>
                   {equipments.map((equipment) => (
@@ -275,7 +275,7 @@ const Servicos = () => {
                     setForm((current) => ({ ...current, description: event.target.value }))
                   }
                   placeholder="Descrição do serviço"
-                  className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
+                  className="rounded-lg border border-input bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
                 />
               </div>
 
@@ -291,7 +291,7 @@ const Servicos = () => {
                       setForm((current) => ({ ...current, price: event.target.value }))
                     }
                     placeholder="0.00"
-                    className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
+                    className="rounded-lg border border-input bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
                   />
                 </div>
               )}
@@ -306,7 +306,7 @@ const Servicos = () => {
                     setForm((current) => ({ ...current, deadlineDays: event.target.value }))
                   }
                   placeholder="0"
-                  className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
+                  className="rounded-lg border border-input bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
                 />
               </div>
 
@@ -318,7 +318,7 @@ const Servicos = () => {
                     setForm((current) => ({ ...current, type: event.target.value }))
                   }
                   disabled={!canPrice}
-                  className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded-lg border border-input bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <option value={SERVICE_TYPE_INTERNO}>Interno</option>
                   <option value={SERVICE_TYPE_EXTERNO}>Externo</option>
@@ -330,7 +330,7 @@ const Servicos = () => {
               <button
                 type="button"
                 onClick={closeForm}
-                className="rounded-lg border border-border px-5 py-2.5 text-sm font-medium transition-colors hover:bg-accent"
+                className="rounded-lg border border-input px-5 py-2.5 text-sm font-medium transition-colors hover:bg-accent"
               >
                 Cancelar
               </button>
@@ -348,7 +348,7 @@ const Servicos = () => {
       </Dialog>
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2.5 md:w-80">
+        <div className="flex items-center gap-2 rounded-lg border border-input bg-card px-4 py-2.5 md:w-80">
           <Search className="h-4 w-4 text-muted-foreground" />
           <input
             type="text"
@@ -362,7 +362,7 @@ const Servicos = () => {
         <select
           value={filterEquipmentId}
           onChange={(event) => setFilterEquipmentId(event.target.value)}
-          className="rounded-lg border border-border bg-card px-4 py-2.5 text-sm outline-none focus:border-foreground"
+          className="rounded-lg border border-input bg-card px-4 py-2.5 text-sm outline-none focus:border-foreground"
         >
           <option value="">Todos os equipamentos</option>
           {equipments.map((equipment) => (
@@ -375,7 +375,7 @@ const Servicos = () => {
         <select
           value={filterType}
           onChange={(event) => setFilterType(event.target.value)}
-          className="rounded-lg border border-border bg-card px-4 py-2.5 text-sm outline-none focus:border-foreground"
+          className="rounded-lg border border-input bg-card px-4 py-2.5 text-sm outline-none focus:border-foreground"
         >
           <option value="">Todos os tipos</option>
           <option value="1">Interno</option>

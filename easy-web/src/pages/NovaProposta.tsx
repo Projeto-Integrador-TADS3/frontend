@@ -6,9 +6,12 @@ import AdminLayout from "@/components/AdminLayout";
 import FormCombobox from "@/components/FormCombobox";
 import ProposalItemsBuilder from "@/components/ProposalItemsBuilder";
 import DeliverableChips from "@/components/proposal/DeliverableChips";
+import DocumentTextsSection, { DOCUMENT_TEXTS_SECTION_ID } from "@/components/proposal/DocumentTextsSection";
+import { focusField, showApiErrorToast, showIssuesToast, showSuccessToast } from "@/components/proposal/form-toasts";
 import { CommercialFields, DeliveryFields, RequestFields } from "@/components/proposal/ProposalDetailsForm";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCanSeePrices } from "@/hooks/use-can-see-prices";
+import { useDocumentTextsDraft, type DocumentTextsEdit } from "@/hooks/use-document-texts-draft";
 import { readLocalValue, useLocalDraft, writeLocalValue } from "@/hooks/use-local-draft";
 import {
   createProposal,
@@ -18,9 +21,11 @@ import {
   getEquipments,
   getLaboratories,
   getProposal,
+  getProposalDocumentModel,
   getProposalList,
   getServices,
   getUsers,
+  PROPOSAL_LANGUAGE_LABELS,
   type ProposalDto,
 } from "@/lib/catalog";
 import {
@@ -41,6 +46,13 @@ import {
   undoPrefill,
   type ProposalDetailsDraft,
 } from "@/lib/proposal-details-draft";
+import {
+  draftFromTexts,
+  draftToRequest,
+  listDraftIssues,
+  textsForLanguage,
+} from "@/lib/proposal-document";
+import { detailsIssueTarget, firstIssueTarget, toIssues } from "@/lib/proposal-form-feedback";
 import { queryKeys } from "@/lib/query-keys";
 import { isAdmin as isAdminRole, isEngenheiro } from "@/lib/roles";
 
@@ -50,6 +62,8 @@ interface FormDraft {
   notes: string;
   items: DraftProposalItem[];
   details: ProposalDetailsDraft;
+  /** Ajuste dos textos do documento ainda não enviado (por idioma). */
+  documentEdit?: DocumentTextsEdit | null;
 }
 
 interface Prefill {
@@ -69,6 +83,7 @@ const isFormDraft = (value: unknown): value is FormDraft => {
 };
 
 const MAX_PENDING_SHOWN = 3;
+const ITEMS_SECTION_ID = "proposal-items";
 
 const Section = ({ step, title, description, children }: { step: number; title: string; description?: string; children: ReactNode }) => (
   <section>
@@ -105,20 +120,45 @@ const NovaProposta = () => {
   const [notes, setNotes] = useState("");
   const [items, setItems] = useState<DraftProposalItem[]>(() => [createEmptyDraftItem()]);
   const [details, setDetails] = useState<ProposalDetailsDraft>(() => createDetailsDraft());
-  const [errorMessage, setErrorMessage] = useState("");
+  const [documentsOpen, setDocumentsOpen] = useState(false);
   const [prefill, setPrefill] = useState<Prefill | null>(null);
   const prefilledFor = useRef<string | null>(null);
 
-  const patchDetails = (patch: Partial<ProposalDetailsDraft>) => setDetails((current) => ({ ...current, ...patch }));
+
+  // Textos e cláusulas do documento só desta proposta: partem do modelo da empresa no idioma escolhido.
+  const modelQuery = useQuery({
+    queryKey: queryKeys.proposalDocumentModel,
+    queryFn: getProposalDocumentModel,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  const model = modelQuery.data;
+  const modelTexts = useMemo(() => (model ? textsForLanguage(model.texts, details.language) : undefined), [model, details.language]);
+  const initialDocumentDraft = useMemo(() => (modelTexts ? draftFromTexts(modelTexts) : undefined), [modelTexts]);
+  const documentTexts = useDocumentTextsDraft(details.language, initialDocumentDraft);
+
+  const patchDetails = (patch: Partial<ProposalDetailsDraft>) => {
+    const changesLanguage = patch.language !== undefined && patch.language !== details.language;
+    if (
+      changesLanguage &&
+      documentTexts.dirty &&
+      !window.confirm(
+        "Trocar o idioma da proposta descarta os ajustes que você fez nos textos e cláusulas do documento, porque eles valem para um idioma só. Continuar?",
+      )
+    ) {
+      return;
+    }
+    setDetails((current) => ({ ...current, ...patch }));
+  };
 
   const formValue = useMemo<FormDraft>(
-    () => ({ clientId, contactId, notes, items, details }),
-    [clientId, contactId, notes, items, details],
+    () => ({ clientId, contactId, notes, items, details, documentEdit: documentTexts.edit }),
+    [clientId, contactId, notes, items, details, documentTexts.edit],
   );
   const localDraft = useLocalDraft({
     key: draftStorageKey(user?.id),
     value: formValue,
-    shouldSave: !!clientId || items.some((item) => item.equipmentId) || !!notes.trim(),
+    shouldSave: !!clientId || items.some((item) => item.equipmentId) || !!notes.trim() || !!documentTexts.edit,
     isValid: isFormDraft,
   });
 
@@ -194,6 +234,7 @@ const NovaProposta = () => {
     setNotes(saved.notes);
     setItems(saved.items.length > 0 ? saved.items : [createEmptyDraftItem()]);
     setDetails({ ...createDetailsDraft(), ...saved.details });
+    documentTexts.restore(saved.documentEdit ?? null);
     setPrefill(null);
   };
 
@@ -207,15 +248,26 @@ const NovaProposta = () => {
     .flatMap((item) => item.serviceIds.map((id) => serviceById.get(id)?.deadlineDays ?? 0))
     .reduce((max, days) => Math.max(max, days), 0);
 
-  const pending = [
-    ...(clientId ? [] : ["Selecione um cliente."]),
-    ...listDraftItemIssues(items),
-    ...listDetailsIssues(details, {
-      total,
-      activeLaboratories: laboratories.length,
-      clientDefaultTerms: clientTerms,
-    }),
+  // Ajuste dos textos só entra na conferência (e no envio) quando a pessoa mexeu nele.
+  const documentIssues = documentTexts.dirty && documentTexts.draft && model ? listDraftIssues(documentTexts.draft, model.allowedTokens) : [];
+  const pendingIssues = [
+    ...toIssues(clientId ? [] : ["Selecione um cliente."], "clientId"),
+    ...toIssues(listDraftItemIssues(items), ITEMS_SECTION_ID),
+    ...toIssues(
+      listDetailsIssues(details, {
+        total,
+        activeLaboratories: laboratories.length,
+        clientDefaultTerms: clientTerms,
+      }),
+      detailsIssueTarget,
+    ),
+    ...toIssues(documentIssues, DOCUMENT_TEXTS_SECTION_ID),
   ];
+  const pending = pendingIssues.map((issue) => issue.message);
+  const documentOverride =
+    documentTexts.draft && modelTexts && initialDocumentDraft
+      ? draftToRequest(documentTexts.draft, modelTexts, initialDocumentDraft)
+      : undefined;
 
   const createMutation = useMutation({
     mutationFn: createProposal,
@@ -226,16 +278,18 @@ const NovaProposta = () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.dashboard });
       queryClient.invalidateQueries({ queryKey: queryKeys.clientOverview(proposal.clientId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.clientLastProposal(proposal.clientId) });
+      showSuccessToast("Proposta criada", proposal.displayCode || proposal.code);
       navigate(`/propostas/${proposal.id}`);
     },
-    onError: (error) =>
-      setErrorMessage(error instanceof Error ? error.message : "Não foi possível criar a proposta."),
+    onError: (error) => showApiErrorToast(error, "Não foi possível criar a proposta."),
   });
 
   const handleSubmit = () => {
-    setErrorMessage("");
-    if (pending.length > 0) {
-      setErrorMessage(pending[0]);
+    if (pendingIssues.length > 0) {
+      showIssuesToast("Confira antes de criar a proposta", pending);
+      const target = firstIssueTarget(pendingIssues);
+      if (target === DOCUMENT_TEXTS_SECTION_ID) setDocumentsOpen(true);
+      window.requestAnimationFrame(() => focusField(target));
       return;
     }
 
@@ -245,6 +299,7 @@ const NovaProposta = () => {
       notes: notes.trim() || undefined,
       items: draftItemsToPayload(items),
       ...detailsDraftToPayload(details, { isAdmin }),
+      documentOverride,
     });
   };
 
@@ -286,9 +341,9 @@ const NovaProposta = () => {
         </div>
       )}
 
-      {(errorMessage || loadError) && (
+      {loadError && (
         <p className="mb-5 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
-          {errorMessage || (loadError instanceof Error ? loadError.message : "Não foi possível carregar os dados.")}
+          {loadError instanceof Error ? loadError.message : "Não foi possível carregar os dados."}
         </p>
       )}
 
@@ -329,7 +384,7 @@ const NovaProposta = () => {
                     value={contactId}
                     onChange={(event) => setContactId(event.target.value)}
                     disabled={!selectedClient || busy}
-                    className="w-full rounded-lg border border-border bg-background px-4 py-3 text-sm outline-none transition-colors focus:border-foreground disabled:cursor-not-allowed disabled:opacity-60"
+                    className="w-full rounded-lg border border-input bg-background px-4 py-3 text-sm outline-none transition-colors focus:border-foreground disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     <option value="">Contato principal (padrão)</option>
                     {selectedClient?.contacts.map((contact) => (
@@ -378,13 +433,15 @@ const NovaProposta = () => {
                 Carregando catálogo...
               </p>
             ) : (
-              <ProposalItemsBuilder
-                items={items}
-                onChange={setItems}
-                equipments={equipments}
-                services={services}
-                disabled={busy}
-              />
+              <div id={ITEMS_SECTION_ID} className="scroll-mt-24">
+                <ProposalItemsBuilder
+                  items={items}
+                  onChange={setItems}
+                  equipments={equipments}
+                  services={services}
+                  disabled={busy}
+                />
+              </div>
             )}
           </Section>
 
@@ -416,11 +473,28 @@ const NovaProposta = () => {
                   value={notes}
                   onChange={(event) => setNotes(event.target.value)}
                   placeholder="Informações adicionais para a proposta (opcional)"
-                  className="w-full resize-none rounded-lg border border-border bg-background px-4 py-3 text-sm outline-none transition-colors focus:border-foreground"
+                  className="w-full resize-none rounded-lg border border-input bg-background px-4 py-3 text-sm outline-none transition-colors focus:border-foreground"
                 />
               </div>
             </div>
           </Section>
+
+          <DocumentTextsSection
+            step={5}
+            open={documentsOpen}
+            onOpenChange={setDocumentsOpen}
+            loading={modelQuery.isLoading}
+            error={modelQuery.error ? (modelQuery.error instanceof Error ? modelQuery.error.message : "Não foi possível carregar o modelo da proposta.") : undefined}
+            notConfigured={!!model && !model.isConfigured}
+            texts={modelTexts}
+            allowedTokens={model?.allowedTokens ?? []}
+            deliverables={details.deliverables}
+            draft={documentTexts.draft}
+            onChange={documentTexts.setDraft}
+            onRestoreModel={documentTexts.reset}
+            disabled={busy}
+            hint={`Textos em ${PROPOSAL_LANGUAGE_LABELS[details.language] ?? "Português"}, o idioma da proposta (escolhido em Entrega). Trocar o idioma troca o conjunto de textos.`}
+          />
         </div>
 
         <aside className="w-full lg:w-80">
@@ -468,7 +542,7 @@ const NovaProposta = () => {
               {busy ? "Criando..." : "Criar Proposta"}
               <ArrowRight className="h-4 w-4" />
             </button>
-            {pending.length > 0 && !errorMessage && (
+            {pending.length > 0 && (
               <div className="mt-3 text-xs text-muted-foreground">
                 <p className="font-medium">Falta:</p>
                 <ul className="mt-1 list-disc space-y-0.5 pl-4">

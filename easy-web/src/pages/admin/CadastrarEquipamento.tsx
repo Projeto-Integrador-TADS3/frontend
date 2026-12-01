@@ -422,7 +422,7 @@ const CadastrarEquipamento = () => {
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 placeholder="Ex: Servidor de Dados R740"
-                className="w-full rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none transition-colors focus:border-foreground"
+                className="w-full rounded-lg border border-input bg-background px-4 py-2.5 text-sm outline-none transition-colors focus:border-foreground"
               />
             </div>
 
@@ -432,7 +432,7 @@ const CadastrarEquipamento = () => {
                 <select
                   value={manufacturerId}
                   onChange={(event) => setManufacturerId(event.target.value)}
-                  className="w-full rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none transition-colors focus:border-foreground"
+                  className="w-full rounded-lg border border-input bg-background px-4 py-2.5 text-sm outline-none transition-colors focus:border-foreground"
                 >
                   <option value="">Selecione um fabricante</option>
                   {manufacturers.map((manufacturer) => (
@@ -449,7 +449,7 @@ const CadastrarEquipamento = () => {
                   value={model}
                   onChange={(event) => setModel(event.target.value)}
                   placeholder="Ex: PowerEdge R740"
-                  className="w-full rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none transition-colors focus:border-foreground"
+                  className="w-full rounded-lg border border-input bg-background px-4 py-2.5 text-sm outline-none transition-colors focus:border-foreground"
                 />
               </div>
             </div>
@@ -460,7 +460,7 @@ const CadastrarEquipamento = () => {
                 <button
                   type="button"
                   onClick={() => setTechnologies((current) => [...current, newTechnologyDraft()])}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-xs font-medium transition-colors hover:bg-accent"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-input px-2.5 py-1 text-xs font-medium transition-colors hover:bg-accent"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   Adicionar tecnologia
@@ -479,7 +479,7 @@ const CadastrarEquipamento = () => {
                         value={technology.name}
                         onChange={(event) => updateTechnology(technology.key, { name: event.target.value })}
                         placeholder={`Nome da tecnologia ${index + 1}`}
-                        className="flex-1 rounded-lg border border-border bg-background px-4 py-2 text-sm outline-none transition-colors focus:border-foreground"
+                        className="flex-1 rounded-lg border border-input bg-background px-4 py-2 text-sm outline-none transition-colors focus:border-foreground"
                       />
                       <button
                         type="button"
@@ -519,7 +519,7 @@ const CadastrarEquipamento = () => {
                 value={requirement}
                 onChange={(event) => setRequirement(event.target.value)}
                 placeholder="Requisitos técnicos"
-                className="w-full resize-none rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none transition-colors focus:border-foreground"
+                className="w-full resize-none rounded-lg border border-input bg-background px-4 py-2.5 text-sm outline-none transition-colors focus:border-foreground"
               />
             </div>
 
@@ -539,7 +539,7 @@ const CadastrarEquipamento = () => {
               <select
                 value={criticalAnalysisId}
                 onChange={(event) => setCriticalAnalysisId(event.target.value)}
-                className="w-full rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none transition-colors focus:border-foreground"
+                className="w-full rounded-lg border border-input bg-background px-4 py-2.5 text-sm outline-none transition-colors focus:border-foreground"
               >
                 <option value="">Selecione uma análise crítica</option>
                 {criticalAnalyses.map((analysis) => (
@@ -572,7 +572,7 @@ const CadastrarEquipamento = () => {
             <button
               type="button"
               onClick={() => requestLeave("/admin/equipamentos")}
-              className="rounded-lg border border-border px-5 py-2.5 text-sm font-medium transition-colors hover:bg-accent"
+              className="rounded-lg border border-input px-5 py-2.5 text-sm font-medium transition-colors hover:bg-accent"
             >
               Cancelar
             </button>
@@ -710,7 +710,7 @@ const CadastrarEquipamento = () => {
             <button
               type="button"
               onClick={() => setIsLeaveConfirmOpen(false)}
-              className="rounded-lg border border-border px-5 py-2.5 text-sm font-medium transition-colors hover:bg-accent"
+              className="rounded-lg border border-input px-5 py-2.5 text-sm font-medium transition-colors hover:bg-accent"
             >
               Continuar editando
             </button>

@@ -272,7 +272,7 @@ export const ChartTooltipCard = ({ active, payload, label, formatters = {}, foot
   if (!active || !payload?.length) return null;
 
   return (
-    <div className="min-w-[160px] rounded-lg border border-border bg-card px-3 py-2 text-xs shadow-md">
+    <div className="min-w-[160px] rounded-lg border border-input bg-card px-3 py-2 text-xs shadow-md">
       <p className="mb-1.5 font-semibold">{label}</p>
       <ul className="space-y-1">
         {payload.map((entry) => {

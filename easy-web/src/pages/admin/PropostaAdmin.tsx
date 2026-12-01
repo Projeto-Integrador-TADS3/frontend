@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -150,21 +150,31 @@ const TotalsStrip = ({
     if (approved) cells.push({ label: "Valor aprovado", value: approved, className: "text-emerald-700" });
   }
 
+  // Duas linhas equilibradas no desktop (ex.: 11 células -> 6 + 5). As bordas
+  // internas vêm de border-r/border-b em cada célula; o contêiner externo recorta
+  // a última coluna/linha (margem negativa), então não há borda dupla nem sobra.
+  const desktopColumns = Math.ceil(cells.length / 2);
+
   return (
-    <div
-      className={cn(
-        "grid grid-cols-2 overflow-hidden rounded-xl border border-border bg-card sm:grid-cols-4 2xl:flex 2xl:divide-x 2xl:divide-border",
-        cells.length > 8 ? "lg:grid-cols-5" : "lg:grid-cols-4",
-      )}
-    >
-      {cells.map((cell) => (
-        <div key={cell.label} className="min-w-0 flex-1 border-b border-border px-4 py-3 2xl:border-b-0">
-          <p className="truncate text-[11px] text-muted-foreground">{cell.label}</p>
-          <p className={cn("mt-0.5 truncate font-heading text-base font-bold tabular-nums", cell.className)}>
-            {cell.value}
-          </p>
-        </div>
-      ))}
+    <div className="overflow-hidden rounded-xl border border-border bg-card [container-type:inline-size]">
+      <div
+        className="-mb-px -mr-px grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] lg:[grid-template-columns:repeat(var(--totals-cols),minmax(0,1fr))]"
+        style={{ "--totals-cols": desktopColumns } as CSSProperties}
+      >
+        {cells.map((cell) => (
+          <div key={cell.label} className="min-w-0 border-b border-r border-border px-3 py-3 xl:px-4">
+            <p className="text-xs leading-tight text-muted-foreground">{cell.label}</p>
+            <p
+              className={cn(
+                "mt-1 break-words font-heading text-[length:clamp(0.75rem,1.7cqw,1rem)] font-bold leading-tight tabular-nums",
+                cell.className,
+              )}
+            >
+              {cell.value}
+            </p>
+          </div>
+        ))}
+      </div>
     </div>
   );
 };
@@ -252,7 +262,7 @@ const PropostaList = () => {
             type="button"
             onClick={() => exportMutation.mutate()}
             disabled={exportMutation.isPending}
-            className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-lg border border-input px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60"
           >
             {exportMutation.isPending ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -517,7 +527,7 @@ const PropostaList = () => {
                 type="button"
                 onClick={() => setPage(page - 1)}
                 disabled={page <= 1}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-input transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
                 aria-label="Página anterior"
               >
                 <ChevronLeft className="h-4 w-4" />
@@ -530,7 +540,7 @@ const PropostaList = () => {
                 type="button"
                 onClick={() => setPage(page + 1)}
                 disabled={page >= totalPages}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-input transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
                 aria-label="Próxima página"
               >
                 <ChevronRight className="h-4 w-4" />

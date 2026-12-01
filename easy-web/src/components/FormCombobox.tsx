@@ -72,7 +72,7 @@ const FormCombobox = ({
           aria-expanded={open}
           disabled={disabled}
           className={cn(
-            "flex w-full items-center justify-between gap-2 rounded-lg border border-border bg-background text-left text-sm outline-none transition-colors focus:border-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60",
+            "flex w-full items-center justify-between gap-2 rounded-lg border border-input bg-background text-left text-sm outline-none transition-colors focus:border-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60",
             size === "md" ? "px-4 py-3" : "px-3 py-2",
             className,
           )}

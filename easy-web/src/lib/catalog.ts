@@ -49,6 +49,8 @@ export const AUDIT_ENTITIES = {
   Client: "Client",
   Proposal: "Proposal",
   User: "User",
+  ProposalDocumentSettings: "ProposalDocumentSettings",
+  EquipmentPhoto: "EquipmentPhoto",
 } as const;
 
 export const AUDIT_ENTITY_LABELS: Record<string, string> = {
@@ -59,6 +61,17 @@ export const AUDIT_ENTITY_LABELS: Record<string, string> = {
   [AUDIT_ENTITIES.Client]: "Cliente",
   [AUDIT_ENTITIES.Proposal]: "Proposta",
   [AUDIT_ENTITIES.User]: "Usuário",
+  [AUDIT_ENTITIES.ProposalDocumentSettings]: "Modelo da proposta",
+  [AUDIT_ENTITIES.EquipmentPhoto]: "Foto de equipamento",
+  // Nomes das classes do backend que aparecem no histórico sem filtro próprio.
+  Company: "Cliente",
+  Contact: "Contato do cliente",
+  ProposalItem: "Item da proposta",
+  ProposalService: "Serviço da proposta",
+  CertificationBody: "Organismo certificador",
+  Laboratory: "Laboratório",
+  EquipmentTechnology: "Tecnologia do equipamento",
+  ServiceRoleHour: "Horas por função do serviço",
 };
 
 export const AUDIT_ACTION_LABELS: Record<AuditLogDto["action"], string> = {
@@ -388,7 +401,7 @@ export interface ProposalItemDto {
   services: ProposalItemServiceDto[];
 }
 
-export type ProposalEventType = "Created" | "Revised" | "StatusChanged" | "StageChanged";
+export type ProposalEventType = "Created" | "Revised" | "StatusChanged" | "StageChanged" | "DocumentGenerated" | "DocumentEdited" | "DocumentDownloaded";
 
 export interface ProposalEventDto {
   id: string;
@@ -524,7 +537,14 @@ export interface ProposalDetailsPayload {
   paymentNotes?: string;
 }
 
+/**
+ * Ajuste dos textos e cláusulas do documento só desta proposta, enviado junto com a criação ou a revisão.
+ * Ausente = sem ajuste (na revisão, herda o da revisão atual). `{}` = volta ao modelo.
+ */
+export type ProposalDocumentOverridePayload = Partial<SaveProposalDocumentOverridePayload>;
+
 export interface ProposalPayload extends ProposalDetailsPayload {
+  documentOverride?: ProposalDocumentOverridePayload;
   clientId: string;
   contactId?: string;
   notes?: string;
@@ -532,6 +552,7 @@ export interface ProposalPayload extends ProposalDetailsPayload {
 }
 
 export interface ProposalRevisionPayload extends ProposalDetailsPayload {
+  documentOverride?: ProposalDocumentOverridePayload;
   clientId?: string;
   contactId?: string;
   notes?: string;
@@ -583,16 +604,29 @@ export interface SaveCertificationBodyPayload {
 export const PROPOSAL_LANGUAGE = { Portugues: 1, Ingles: 2 } as const;
 export const PROPOSAL_LANGUAGE_LABELS: Record<number, string> = { 1: "Português", 2: "Inglês" };
 
-export const DELIVERABLE_TYPE = { CertificadoCalibracao: 1, CertificadoEnsaio: 2, SeloAnatel: 3 } as const;
+export const DELIVERABLE_TYPE = { CertificadoCalibracao: 1, CertificadoEnsaio: 2, SeloAnatel: 3, CertificadoAnatel: 4, SeloInmetro: 5 } as const;
 export const DELIVERABLE_LABELS: Record<number, string> = {
   1: "Certificado de calibração",
   2: "Certificado de ensaio",
   3: "Selo Anatel",
+  4: "Certificado Anatel",
+  5: "Selo Inmetro",
+};
+
+/** O que cada entregável significa, mostrado na proposta para quem monta e para quem lê (sem jargão). */
+export const DELIVERABLE_HINTS: Record<number, string> = {
+  1: "Documento do laboratório com o resultado da calibração do equipamento.",
+  2: "Relatório do laboratório com os resultados dos ensaios realizados.",
+  3: "Selo da Anatel, que o produto homologado exibe junto do número de homologação.",
+  4: "Certificado de homologação da Anatel, emitido ao fim do processo.",
+  5: "Selo de identificação da conformidade do Inmetro, aplicado ao produto aprovado.",
 };
 export const DELIVERABLE_SHORT_LABELS: Record<number, string> = {
   1: "Calibração",
   2: "Ensaio",
-  3: "Anatel",
+  3: "Selo Anatel",
+  4: "Cert. Anatel",
+  5: "Selo Inmetro",
 };
 
 export const DISCOUNT_TYPE = { Percentual: 1, Valor: 2 } as const;
@@ -740,6 +774,17 @@ export const getProposalEventLabel = (event: ProposalEventDto) => {
     const to = event.toValue ? getProposalStageLabel(event.toValue) : "-";
     return `Etapa: ${from} → ${to}`;
   }
+  if (event.type === "DocumentGenerated") {
+    return event.toValue === "refreshed"
+      ? "Documento da proposta atualizado com os textos atuais"
+      : "Documento da proposta gerado";
+  }
+  if (event.type === "DocumentEdited") {
+    return event.toValue === "reset"
+      ? "Textos do documento restaurados para o modelo"
+      : "Textos do documento ajustados para esta proposta";
+  }
+  if (event.type === "DocumentDownloaded") return "Cliente baixou o PDF da proposta";
   return event.type;
 };
 
@@ -749,6 +794,28 @@ const readErrorMessage = async (response: Response) => {
     return body?.message ?? body?.title ?? "Não foi possível concluir a operação.";
   } catch {
     return "Não foi possível concluir a operação.";
+  }
+};
+
+/** Erro da API: a mensagem de sempre e, em dados inválidos, as mensagens por campo (`errors`). */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly fieldErrors: string[] = [],
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+const readApiError = async (response: Response): Promise<ApiError> => {
+  try {
+    const body = await response.json();
+    const errors = body?.errors && typeof body.errors === "object" ? Object.values(body.errors as Record<string, unknown>) : [];
+    const fieldErrors = errors.flat().filter((item): item is string => typeof item === "string" && item.trim() !== "");
+    return new ApiError(body?.message ?? body?.title ?? "Não foi possível concluir a operação.", [...new Set(fieldErrors)]);
+  } catch {
+    return new ApiError("Não foi possível concluir a operação.");
   }
 };
 
@@ -835,7 +902,7 @@ const request = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
   const response = await authFetch(path, init);
 
   if (!response.ok) {
-    throw new Error(await readErrorMessage(response));
+    throw await readApiError(response);
   }
 
   if (response.status === 204) {
@@ -1269,6 +1336,9 @@ export interface PublicProposalDto {
   linkExpiresAt: string;
   canDecide: boolean;
   issuedBy: string;
+  issuedByEmail?: string;
+  revision?: number;
+  maxDeadlineDays?: number;
   notes: string;
   client: ProposalClientSnapshotDto;
   totalPrice: number;
@@ -1284,6 +1354,9 @@ export interface PublicProposalDto {
   deliverables?: number[];
   certificationBodyName?: string;
   certificationBodyReference?: string;
+  certificationBodyContactName?: string;
+  certificationBodyContactEmail?: string;
+  certificationBodyContactPhone?: string;
   items: PublicProposalItemDto[];
 }
 
@@ -1766,3 +1839,279 @@ export const getEngineeringDashboard = async (
     },
   };
 };
+
+
+// ---- Documento da proposta ("Gerar proposta") e modelo de texto ------------------
+
+export interface DocumentSignatoryDto {
+  name: string;
+  title: string;
+  registration: string;
+}
+
+export interface DocumentClauseDto {
+  /** Identificador estável: o ajuste por proposta se refere a ele. */
+  id: string;
+  title: string;
+  text: string;
+  /** Obrigatória: o comercial não consegue desligar nem alterar nas propostas. */
+  isRequired: boolean;
+  isEnabledByDefault: boolean;
+}
+
+export interface DocumentTextSetDto {
+  intro: string;
+  anatelNotice: string;
+  closing: string;
+  clauses: DocumentClauseDto[];
+}
+
+/** Dados da empresa emissora que aparecem no cabeçalho do documento. */
+export interface DocumentCompanyFields {
+  legalName: string;
+  tradeName: string;
+  cnpj: string;
+  stateRegistration: string;
+  address: string;
+  phone: string;
+  email: string;
+  website: string;
+  accreditation: string;
+  validityDays: number;
+}
+
+export interface ProposalDocumentTemplateDto extends DocumentCompanyFields {
+  /** Hash da logo congelado na proposta. */
+  logoSha256: string;
+  /** Imagem da logo (data URL), preenchida pela API a partir do hash. */
+  logoDataUrl: string;
+  /** Hash da imagem do selo Anatel congelado na proposta (vazio em documentos congelados antes do selo existir). */
+  sealSha256: string;
+  /** Imagem do selo (data URL), preenchida pela API só quando a proposta inclui o Selo Anatel e o modelo tem imagem. */
+  sealDataUrl: string;
+  /** Hash da imagem do selo Inmetro congelado na proposta (vazio em documentos congelados antes do selo Inmetro existir). */
+  inmetroSealSha256: string;
+  /** Imagem do selo Inmetro (data URL), preenchida pela API só quando a proposta inclui o Selo Inmetro e o modelo tem imagem. */
+  inmetroSealDataUrl: string;
+  /** Mostra só a imagem dos selos (Anatel e Inmetro): sem o texto do selo e sem o aviso da homologação Anatel. Só vale com imagem de selo. */
+  sealImageOnly: boolean;
+  texts: DocumentTextSetDto;
+  signatories: DocumentSignatoryDto[];
+}
+
+export interface DocumentOverrideClauseDto {
+  id: string;
+  title: string;
+  text: string;
+  enabled: boolean;
+  /** Criada só para esta proposta. */
+  isCustom: boolean;
+}
+
+/** Ajustes do comercial numa proposta. Campo nulo = vale o texto do modelo. */
+export interface ProposalDocumentOverrideDto {
+  intro: string | null;
+  anatelNotice: string | null;
+  closing: string | null;
+  clauses: DocumentOverrideClauseDto[] | null;
+  updatedAt: string | null;
+  updatedByName: string;
+}
+
+export type SaveProposalDocumentOverridePayload = Pick<
+  ProposalDocumentOverrideDto,
+  "intro" | "anatelNotice" | "closing" | "clauses"
+>;
+
+export interface ProposalDocumentDto {
+  proposalId: string;
+  proposal: PublicProposalDto;
+  template: ProposalDocumentTemplateDto;
+  override: ProposalDocumentOverrideDto | null;
+  /** false: prévia com os textos atuais. true: textos congelados na proposta. */
+  isFrozen: boolean;
+  frozenAt: string | null;
+  isConfigured: boolean;
+  /** yyyy-MM-dd */
+  validUntil: string;
+  generatedCount: number;
+  lastGeneratedAt: string | null;
+  lastGeneratedBy: string;
+  /** Só a revisão atual, ainda emitida e com o link ainda não enviado ao cliente, aceita ajustes e troca de textos. */
+  canRefresh: boolean;
+  /** O link desta revisão já foi enviado ao cliente: o texto só muda com uma revisão nova. */
+  isShared: boolean;
+  /** Campos que os textos podem usar entre chaves ({cliente}, {validade}...). */
+  allowedTokens: string[];
+  templateChangedSinceFrozen: boolean;
+}
+
+export interface ProposalDocumentSettingsDto extends DocumentCompanyFields {
+  texts: { pt: DocumentTextSetDto; en: DocumentTextSetDto };
+  signatories: DocumentSignatoryDto[];
+  logoDataUrl: string;
+  /** Imagem do selo Anatel (data URL), ou vazio. */
+  sealDataUrl: string;
+  /** Imagem do selo Inmetro (data URL), ou vazio. */
+  inmetroSealDataUrl: string;
+  /** Mostra só a imagem dos selos (vale para o Anatel e o Inmetro). A API recusa (400) quando nenhum dos dois tem imagem. */
+  sealImageOnly: boolean;
+  isConfigured: boolean;
+  isSaved: boolean;
+  version: number;
+  updatedAt: string | null;
+  updatedByName: string;
+  allowedTokens: string[];
+  defaultTexts: { pt: DocumentTextSetDto; en: DocumentTextSetDto };
+  defaultValidityDays: number;
+}
+
+export type SaveProposalDocumentSettingsPayload = Pick<
+  ProposalDocumentSettingsDto,
+  | "legalName" | "tradeName" | "cnpj" | "stateRegistration" | "address" | "phone" | "email" | "website"
+  | "accreditation" | "validityDays" | "texts" | "signatories" | "sealImageOnly"
+> & { version: number | null };
+
+/** Conteúdo de uma versão do modelo (a logo e os selos entram só pelo hash). Versões antigas não têm os campos dos selos. */
+export interface ProposalDocumentVersionSnapshot extends DocumentCompanyFields {
+  version: number;
+  texts: { pt: DocumentTextSetDto; en: DocumentTextSetDto };
+  signatories: DocumentSignatoryDto[];
+  logoSha256: string;
+  sealSha256?: string;
+  inmetroSealSha256?: string;
+  sealImageOnly?: boolean;
+}
+
+export interface ProposalDocumentVersionDto {
+  version: number;
+  changedByUserName: string;
+  changedAt: string;
+  snapshot: ProposalDocumentVersionSnapshot;
+}
+
+/**
+ * Modelo atual da empresa (sem imagens), com os textos nos dois idiomas. Comercial e Admin leem; só o Admin edita.
+ * Serve para ajustar textos e cláusulas ao criar ou revisar uma proposta.
+ */
+export interface ProposalDocumentModelDto extends DocumentCompanyFields {
+  texts: { pt: DocumentTextSetDto; en: DocumentTextSetDto };
+  signatories: DocumentSignatoryDto[];
+  /** false: o Admin ainda não informou razão social e CNPJ; valem os textos padrão do sistema. */
+  isConfigured: boolean;
+  allowedTokens: string[];
+}
+
+export const getProposalDocumentModel = async (): Promise<ProposalDocumentModelDto> =>
+  request<ProposalDocumentModelDto>("/api/proposal-document-template");
+
+export const getProposalDocument = async (id: string): Promise<ProposalDocumentDto> =>
+  request<ProposalDocumentDto>(`/api/proposals/${id}/document`);
+
+export const generateProposalDocument = async (id: string, refresh = false): Promise<ProposalDocumentDto> =>
+  request<ProposalDocumentDto>(`/api/proposals/${id}/document/generate`, {
+    method: "POST",
+    ...jsonBody({ refresh }),
+  });
+
+export const saveProposalDocumentOverride = async (
+  id: string,
+  payload: SaveProposalDocumentOverridePayload,
+): Promise<ProposalDocumentDto> =>
+  request<ProposalDocumentDto>(`/api/proposals/${id}/document/content`, {
+    method: "PUT",
+    ...jsonBody(payload),
+  });
+
+export const resetProposalDocumentOverride = async (id: string): Promise<ProposalDocumentDto> =>
+  request<ProposalDocumentDto>(`/api/proposals/${id}/document/content`, { method: "DELETE" });
+
+export const getPublicProposalDocument = async (token: string): Promise<ProposalDocumentDto> =>
+  publicRequest<ProposalDocumentDto>(`/api/public/proposals/${encodeURIComponent(token)}/document`);
+
+/** O cliente baixou o PDF: registra na linha do tempo (a API ignora repetições em poucos minutos). */
+export const registerPublicDocumentDownload = async (token: string, name?: string): Promise<void> => {
+  await safeFetch(`${API_BASE_URL}/api/public/proposals/${encodeURIComponent(token)}/document/downloaded`, {
+    method: "POST",
+    ...jsonBody({ decidedBy: name }),
+  }).catch(() => undefined);
+};
+
+export const getProposalDocumentSettings = async (): Promise<ProposalDocumentSettingsDto> =>
+  request<ProposalDocumentSettingsDto>("/api/proposal-document-settings");
+
+export const saveProposalDocumentSettings = async (
+  payload: SaveProposalDocumentSettingsPayload,
+): Promise<ProposalDocumentSettingsDto> =>
+  request<ProposalDocumentSettingsDto>("/api/proposal-document-settings", {
+    method: "PUT",
+    ...jsonBody(payload),
+  });
+
+export const getProposalDocumentVersions = async (): Promise<ProposalDocumentVersionDto[]> =>
+  request<ProposalDocumentVersionDto[]>("/api/proposal-document-settings/versions");
+
+export const restoreProposalDocumentSettings = async (
+  version: number,
+  currentVersion: number | null,
+): Promise<ProposalDocumentSettingsDto> =>
+  request<ProposalDocumentSettingsDto>("/api/proposal-document-settings/restore", {
+    method: "POST",
+    ...jsonBody({ version, currentVersion }),
+  });
+
+export const uploadProposalDocumentLogo = async (
+  file: Blob,
+  fileName: string,
+  version: number | null,
+): Promise<ProposalDocumentSettingsDto> => {
+  const formData = new FormData();
+  formData.append("file", file, fileName);
+  return request<ProposalDocumentSettingsDto>(
+    `/api/proposal-document-settings/logo${buildQuery({ version })}`,
+    { method: "PUT", body: formData },
+  );
+};
+
+export const removeProposalDocumentLogo = async (version: number | null): Promise<ProposalDocumentSettingsDto> =>
+  request<ProposalDocumentSettingsDto>(`/api/proposal-document-settings/logo${buildQuery({ version })}`, {
+    method: "DELETE",
+  });
+
+export const uploadProposalDocumentSeal = async (
+  file: Blob,
+  fileName: string,
+  version: number | null,
+): Promise<ProposalDocumentSettingsDto> => {
+  const formData = new FormData();
+  formData.append("file", file, fileName);
+  return request<ProposalDocumentSettingsDto>(
+    `/api/proposal-document-settings/seal${buildQuery({ version })}`,
+    { method: "PUT", body: formData },
+  );
+};
+
+/** Remove a imagem do selo Anatel; a API desliga "mostrar só a imagem" se não sobrar imagem de selo. */
+export const removeProposalDocumentSeal = async (version: number | null): Promise<ProposalDocumentSettingsDto> =>
+  request<ProposalDocumentSettingsDto>(`/api/proposal-document-settings/seal${buildQuery({ version })}`, {
+    method: "DELETE",
+  });
+
+export const uploadProposalDocumentInmetroSeal = async (
+  file: Blob,
+  fileName: string,
+  version: number | null,
+): Promise<ProposalDocumentSettingsDto> => {
+  const formData = new FormData();
+  formData.append("file", file, fileName);
+  return request<ProposalDocumentSettingsDto>(
+    `/api/proposal-document-settings/inmetro-seal${buildQuery({ version })}`,
+    { method: "PUT", body: formData },
+  );
+};
+
+/** Remove a imagem do selo Inmetro; a API desliga "mostrar só a imagem" se não sobrar imagem de selo. */
+export const removeProposalDocumentInmetroSeal = async (version: number | null): Promise<ProposalDocumentSettingsDto> =>
+  request<ProposalDocumentSettingsDto>(`/api/proposal-document-settings/inmetro-seal${buildQuery({ version })}`, {
+    method: "DELETE",
+  });

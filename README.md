@@ -91,7 +91,7 @@ O engenheiro nunca vê preços: a API não envia os campos de valor, e as telas 
 | `/admin` | Painel | Todos | Painel do perfil. O Admin alterna entre Comercial e Engenharia. |
 | `/admin/propostas` | Propostas | Todos | Lista com filtros (período, mês, cliente, responsável, status, etapa e busca), ordenação, paginação, totais e exportação para Excel. Os filtros ficam na URL, então o link pode ser compartilhado. |
 | `/admin/propostas/:id` | Detalhe da proposta | Todos | Dados congelados da proposta, revisões, linha do tempo e etapa. Aprovar, revisar e gerar o link do cliente são ações do Comercial e do Admin. |
-| `/propostas` | Nova proposta | Comercial, Admin | Montagem por itens: equipamento, tecnologia, quantidades e serviços. |
+| `/propostas` | Nova proposta | Comercial, Admin | Montagem por itens: equipamento, tecnologia, quantidades e serviços. A seção "Textos e cláusulas do documento" (fechada por padrão, também na janela de nova revisão) ajusta os textos só daquela proposta; erros de preenchimento aparecem como avisos (toasts) e apontam o primeiro campo a corrigir. |
 | `/admin/clientes` | Clientes | Todos (edição: Comercial, Admin) | Cadastro completo de clientes e contatos. |
 | `/admin/clientes/:id` | Visão do cliente | Todos | Cadastro, contatos, indicadores e propostas com status em tempo real. |
 | `/admin/equipamentos` | Equipamentos | Todos | Equipamentos com várias tecnologias, fotos e histórico de versões. |
@@ -137,6 +137,6 @@ O `Dockerfile` gera o build com Node e serve os arquivos estáticos com Nginx (`
 
 ## Limitações conhecidas
 
-- **Proposta comercial:** ainda não tem validade, condição de pagamento, impostos nem geração de PDF.
+- **Proposta comercial:** o PDF é gerado pelo navegador ("Salvar como PDF" na impressão) a partir da página do documento; não há envio por e-mail nem impostos discriminados. A validade aparece no documento, mas não expira a proposta sozinha.
 - **Exclusões:** fabricantes, equipamentos, serviços e clientes com vínculos não podem ser excluídos. Equipamentos devem ser desativados.
 - **Testes de interface:** os testes unitários cobrem a lógica de filtros, períodos, comparação entre períodos e permissões (`src/lib/__tests__`). Ainda não há testes de componentes ou de navegação. As regras de acesso e de valores também são validadas pelos testes ponta a ponta da API.

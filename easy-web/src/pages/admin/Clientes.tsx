@@ -132,7 +132,7 @@ const Clientes = () => {
         onSaved={handleSaved}
       />
 
-      <div className="mb-4 flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2.5 md:w-80">
+      <div className="mb-4 flex items-center gap-2 rounded-lg border border-input bg-card px-4 py-2.5 md:w-80">
         <Search className="h-4 w-4 text-muted-foreground" />
         <input
           type="text"

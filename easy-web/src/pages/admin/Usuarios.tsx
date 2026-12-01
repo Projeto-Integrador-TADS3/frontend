@@ -200,7 +200,7 @@ const Usuarios = () => {
         </button>
       </div>
 
-      <div className="mb-4 flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2.5 md:w-80">
+      <div className="mb-4 flex items-center gap-2 rounded-lg border border-input bg-card px-4 py-2.5 md:w-80">
         <Search className="h-4 w-4 text-muted-foreground" />
         <input
           type="text"
@@ -273,7 +273,7 @@ const Usuarios = () => {
                                 name: event.target.value,
                               }))
                             }
-                            className="w-56 rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:border-foreground"
+                            className="w-56 rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:border-foreground"
                           />
                         ) : (
                           <div className="flex items-center gap-3">
@@ -295,7 +295,7 @@ const Usuarios = () => {
                                 email: event.target.value,
                               }))
                             }
-                            className="w-56 rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:border-foreground"
+                            className="w-56 rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:border-foreground"
                           />
                         ) : (
                           user.email
@@ -311,7 +311,7 @@ const Usuarios = () => {
                                 cpf: event.target.value,
                               }))
                             }
-                            className="w-36 rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:border-foreground"
+                            className="w-36 rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:border-foreground"
                           />
                         ) : (
                           user.cpf ?? "-"
@@ -327,7 +327,7 @@ const Usuarios = () => {
                                 role: event.target.value,
                               }))
                             }
-                            className="w-36 rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:border-foreground"
+                            className="w-36 rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:border-foreground"
                           >
                             {roleOptions.map((role) => (
                               <option key={role} value={role}>
@@ -363,7 +363,7 @@ const Usuarios = () => {
                                 type="button"
                                 onClick={cancelEdit}
                                 title="Cancelar edição"
-                                className="flex h-9 w-9 items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-accent"
+                                className="flex h-9 w-9 items-center justify-center rounded-md border border-input text-muted-foreground transition-colors hover:bg-accent"
                               >
                                 <X className="h-4 w-4" />
                               </button>
@@ -374,7 +374,7 @@ const Usuarios = () => {
                                 type="button"
                                 onClick={() => startEdit(user)}
                                 title="Editar usuário"
-                                className="flex h-9 w-9 items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-accent"
+                                className="flex h-9 w-9 items-center justify-center rounded-md border border-input text-muted-foreground transition-colors hover:bg-accent"
                               >
                                 <Edit2 className="h-4 w-4" />
                               </button>

@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, CheckCircle, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle, FileDown, XCircle } from "lucide-react";
 import {
   decidePublicProposal,
   getDeliverableLabels,
@@ -92,11 +92,20 @@ const PropostaPublica = () => {
                     {proposal.issuedBy ? ` por ${proposal.issuedBy}` : ""}
                   </p>
                 </div>
-                <span
-                  className={`rounded-full px-3 py-1 text-xs font-semibold ${getProposalStatusClass(proposal.status)}`}
-                >
-                  {getProposalStatusLabel(proposal.status)}
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Link
+                    to={`/p/${encodeURIComponent(token)}/documento`}
+                    className="inline-flex items-center gap-2 rounded-lg border border-input px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-accent"
+                  >
+                    <FileDown className="h-4 w-4" />
+                    Baixar PDF
+                  </Link>
+                  <span
+                    className={`rounded-full px-3 py-1 text-xs font-semibold ${getProposalStatusClass(proposal.status)}`}
+                  >
+                    {getProposalStatusLabel(proposal.status)}
+                  </span>
+                </div>
               </div>
 
               <div className="mt-5 grid gap-4 text-sm sm:grid-cols-2">
@@ -236,7 +245,7 @@ const PropostaPublica = () => {
                     onChange={(event) => setDecidedBy(event.target.value)}
                     placeholder="Quem está respondendo pela empresa"
                     maxLength={100}
-                    className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-foreground sm:max-w-sm"
+                    className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus:border-foreground sm:max-w-sm"
                   />
                   {decision.error && (
                     <p className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">

@@ -118,7 +118,7 @@ const ClienteDetalhes = () => {
                 <button
                   type="button"
                   onClick={() => setIsFormOpen(true)}
-                  className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold transition-colors hover:bg-accent"
+                  className="inline-flex items-center gap-2 rounded-lg border border-input px-4 py-2 text-sm font-semibold transition-colors hover:bg-accent"
                 >
                   <Pencil className="h-4 w-4" />
                   Editar
@@ -136,7 +136,7 @@ const ClienteDetalhes = () => {
             </div>
           </div>
 
-          <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-8">
+          <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {statCards.map((card) => (
               <div key={card.label} className="rounded-xl border border-border bg-card p-4">
                 <p className="text-[11px] text-muted-foreground">{card.label}</p>
@@ -230,7 +230,7 @@ const ClienteDetalhes = () => {
                   </div>
                   <Link
                     to={proposalListHref({ clientId: client.id })}
-                    className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-accent"
+                    className="inline-flex items-center gap-2 rounded-lg border border-input px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-accent"
                   >
                     <ListFilter className="h-3.5 w-3.5" />
                     Ver todas as propostas
