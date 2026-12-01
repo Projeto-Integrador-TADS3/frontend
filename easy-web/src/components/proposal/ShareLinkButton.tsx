@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Check, Copy, Link2 } from "lucide-react";
 import {
@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { buildPublicProposalUrl, createProposalShareLink, formatDate } from "@/lib/catalog";
+import { copyToClipboard } from "@/lib/clipboard";
 
 /**
  * Gera o link público (assinado, com validade) para o cliente ver a proposta e
@@ -17,6 +18,8 @@ import { buildPublicProposalUrl, createProposalShareLink, formatDate } from "@/l
 const ShareLinkButton = ({ proposalId }: { proposalId: string }) => {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const linkMutation = useMutation({
     mutationFn: () => createProposalShareLink(proposalId),
@@ -27,15 +30,20 @@ const ShareLinkButton = ({ proposalId }: { proposalId: string }) => {
   const handleOpen = () => {
     setOpen(true);
     setCopied(false);
+    setCopyFailed(false);
     linkMutation.mutate();
   };
 
   const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-    } catch {
-      setCopied(false);
+    const ok = await copyToClipboard(url);
+    setCopied(ok);
+    setCopyFailed(!ok);
+    if (ok) {
+      window.setTimeout(() => setCopied(false), 2500);
+    } else {
+      // Sem como copiar sozinho: deixa o link selecionado para o Ctrl/Cmd+C.
+      inputRef.current?.focus();
+      inputRef.current?.select();
     }
   };
 
@@ -74,7 +82,9 @@ const ShareLinkButton = ({ proposalId }: { proposalId: string }) => {
             <div className="space-y-3">
               <div className="flex gap-2">
                 <input
+                  ref={inputRef}
                   readOnly
+                  aria-label="Link para o cliente"
                   value={url}
                   onFocus={(event) => event.target.select()}
                   className="min-w-0 flex-1 rounded-lg border border-border bg-muted px-3 py-2 text-xs"
@@ -88,6 +98,11 @@ const ShareLinkButton = ({ proposalId }: { proposalId: string }) => {
                   {copied ? "Copiado" : "Copiar"}
                 </button>
               </div>
+              {copyFailed && (
+                <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                  Não foi possível copiar automaticamente. O link está selecionado: use Ctrl+C (ou Cmd+C no Mac).
+                </p>
+              )}
               <p className="text-xs text-muted-foreground">
                 Válido até {formatDate(linkMutation.data.expiresAt)}. Se a proposta for revisada,
                 este link passa a mostrar que a revisão foi substituída e não aceita mais resposta.
