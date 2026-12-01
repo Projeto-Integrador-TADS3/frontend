@@ -43,6 +43,9 @@ interface ProposalDetailViewProps {
 }
 
 
+/** Em execução (3) e Concluída (4) só valem para propostas aprovadas. */
+const EXECUTION_STAGES = new Set([3, 4]);
+
 const ProposalDetailView = ({ proposalId, basePath, backTo }: ProposalDetailViewProps) => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -108,6 +111,7 @@ const ProposalDetailView = ({ proposalId, basePath, backTo }: ProposalDetailView
   };
 
   const isCurrent = proposal?.isCurrentRevision ?? false;
+  const isPendingDecision = Number(proposal?.status) === 1;
   const isApproved = Number(proposal?.status) === 2;
   const editLock = proposal?.editLock;
   const lockedByOther = isLockActive(editLock) && !editLock?.isMine;
@@ -262,8 +266,8 @@ const ProposalDetailView = ({ proposalId, basePath, backTo }: ProposalDetailView
                   </p>
                 )}
               </div>
-              {/* Aprovar/reprovar é decisão comercial; o engenheiro só acompanha a etapa. */}
-              {canManage && isCurrent && (
+              {/* Aprovar/reprovar é decisão comercial e definitiva; o engenheiro só acompanha a etapa. */}
+              {canManage && isCurrent && isPendingDecision && (
                 <div className="flex gap-2">
                   <button
                     type="button"
@@ -304,11 +308,14 @@ const ProposalDetailView = ({ proposalId, basePath, backTo }: ProposalDetailView
                   onChange={(event) => stageMutation.mutate(Number(event.target.value))}
                   className="rounded-lg border border-border bg-background px-4 py-2 text-sm outline-none transition-colors focus:border-foreground disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {Object.entries(PROPOSAL_STAGE_LABELS).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
+                  {Object.entries(PROPOSAL_STAGE_LABELS).map(([value, label]) => {
+                    const needsApproval = EXECUTION_STAGES.has(Number(value)) && !isApproved;
+                    return (
+                      <option key={value} value={value} disabled={needsApproval}>
+                        {needsApproval ? `${label} (só após aprovação)` : label}
+                      </option>
+                    );
+                  })}
                 </select>
               )}
             </div>

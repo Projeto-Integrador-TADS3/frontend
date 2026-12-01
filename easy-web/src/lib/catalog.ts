@@ -1808,3 +1808,96 @@ export const getEngineeringDashboard = async (
     },
   };
 };
+
+// --- Relatório por cliente e analytics --------------------------------------
+// Campos de valor chegam nulos/ausentes para o Engenheiro (o backend omite).
+
+export interface ClientReportDto {
+  clientId: string;
+  clientName: string;
+  cnpj: string;
+  totalSpent?: number | null;
+  averageTimeDays: number;
+  totalProposals: number;
+  sentProposals: number;
+  approvedProposals: number;
+  rejectedProposals: number;
+  approvalRate: number;
+  lastProposalAt?: string | null;
+}
+
+export interface AnalyticsRange {
+  from?: string;
+  to?: string;
+}
+
+export type AnalyticsPeriod = "day" | "week" | "month";
+
+export interface AnalyticsStatusItemDto {
+  status: number;
+  label: string;
+  count: number;
+  totalValue?: number | null;
+}
+
+export interface AnalyticsRevenuePeriodDto {
+  periodStart: string;
+  label: string;
+  approvedCount: number;
+  revenue?: number | null;
+}
+
+export interface AnalyticsTopClientDto {
+  clientId: string;
+  clientName: string;
+  proposalCount: number;
+  approvedCount: number;
+  approvedRevenue?: number | null;
+}
+
+export interface AnalyticsTopServiceDto {
+  serviceId: string;
+  description: string;
+  type: number;
+  proposalCount: number;
+  quantity: number;
+  approvedCount: number;
+  totalValue?: number | null;
+  approvedValue?: number | null;
+}
+
+export interface AnalyticsDealTimeDto {
+  approvedCount: number;
+  averageDays?: number | null;
+  medianDays?: number | null;
+  minDays?: number | null;
+  maxDays?: number | null;
+}
+
+export const getClientReport = async (range: AnalyticsRange & { clientId?: string } = {}) =>
+  unwrapCollection(await request<MaybeCollection<ClientReportDto>>(`/api/reports/clients${buildQuery(range)}`));
+
+export const getProposalsByStatus = async (range: AnalyticsRange = {}) =>
+  unwrapCollection(
+    await request<MaybeCollection<AnalyticsStatusItemDto>>(`/api/analytics/proposals-by-status${buildQuery(range)}`),
+  );
+
+export const getRevenueByPeriod = async (period: AnalyticsPeriod, range: AnalyticsRange = {}) =>
+  unwrapCollection(
+    await request<MaybeCollection<AnalyticsRevenuePeriodDto>>(
+      `/api/analytics/revenue-by-period${buildQuery({ period, ...range })}`,
+    ),
+  );
+
+export const getTopClients = async (range: AnalyticsRange = {}, limit = 10) =>
+  unwrapCollection(
+    await request<MaybeCollection<AnalyticsTopClientDto>>(`/api/analytics/top-clients${buildQuery({ limit, ...range })}`),
+  );
+
+export const getTopServices = async (range: AnalyticsRange = {}, limit = 10) =>
+  unwrapCollection(
+    await request<MaybeCollection<AnalyticsTopServiceDto>>(`/api/analytics/top-services${buildQuery({ limit, ...range })}`),
+  );
+
+export const getAverageDealTime = async (range: AnalyticsRange = {}) =>
+  request<AnalyticsDealTimeDto>(`/api/analytics/average-deal-time${buildQuery(range)}`);
