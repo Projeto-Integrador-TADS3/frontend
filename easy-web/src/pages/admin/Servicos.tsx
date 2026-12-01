@@ -16,6 +16,7 @@ import {
   deleteService,
   getEquipments,
   getServiceTypeLabel,
+  formatHours,
   VERSIONED_ENTITIES,
 } from "@/lib/catalog";
 import {
@@ -27,17 +28,37 @@ import {
 } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { canManagePricing } from "@/lib/roles";
+import ServicePricingSection, { type ServicePricingForm } from "@/components/service/ServicePricingSection";
+import NatelBadge from "@/components/proposal/NatelBadge";
+import { SERVICE_CLASSIFICATION, normalizeClassification } from "@/lib/natel";
+import { computeFinalPrice, computeTotalHours, isNonNegativeAmount, validateRoleHour } from "@/lib/service-pricing";
 
 const SERVICE_TYPE_EXTERNO = "2";
 const SERVICE_TYPE_INTERNO = "1";
 
-const emptyForm = {
+type ServiceForm = ServicePricingForm & {
+  equipmentId: string;
+  description: string;
+  deadlineDays: string;
+  type: string;
+  /** "" = sem classificação NATEL. */
+  classification: string;
+};
+
+const emptyForm: ServiceForm = {
   equipmentId: "",
   description: "",
-  price: "",
   deadlineDays: "",
   type: SERVICE_TYPE_INTERNO,
+  classification: "",
+  financialPrice: "",
+  commercialPrice: "",
+  commercialWeight: "100",
+  roleHours: [],
 };
+
+const moneyField = (value: number | null | undefined) =>
+  typeof value === "number" && Number.isFinite(value) ? String(value) : "";
 
 const Servicos = () => {
   const { session } = useAuth();
@@ -49,8 +70,11 @@ const Servicos = () => {
   const [search, setSearch] = useState("");
   const [filterEquipmentId, setFilterEquipmentId] = useState("");
   const [filterType, setFilterType] = useState("");
-  const [form, setForm] = useState(emptyForm);
+  const [form, setForm] = useState<ServiceForm>(emptyForm);
   const [editingServiceId, setEditingServiceId] = useState<string | null>(null);
+  const [editingService, setEditingService] = useState<ServiceDto | null>(null);
+  /** Só reenviamos a composição de horas se ela mudou: enviar [] zeraria o preço-base de serviços antigos. */
+  const [roleHoursDirty, setRoleHoursDirty] = useState(false);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -101,19 +125,39 @@ const Servicos = () => {
     });
   }, [services, search, filterEquipmentId, filterType]);
 
+  const knownRoles = useMemo(
+    () => Array.from(new Set(services.flatMap((service) => (service.roleHours ?? []).map((item) => item.role)))),
+    [services],
+  );
+
+  const isExterno = form.type === SERVICE_TYPE_EXTERNO;
+  /** O prazo de serviço Externo é definido pelo Engenheiro; Comercial e Admin só visualizam. */
+  const deadlineReadOnly =
+    canPrice && (isExterno || String(Number(editingService?.type)) === SERVICE_TYPE_EXTERNO);
+
+  const pricingValid =
+    !canPrice ||
+    (isNonNegativeAmount(form.financialPrice) &&
+      isNonNegativeAmount(form.commercialPrice) &&
+      form.roleHours.every((row) => validateRoleHour(row) === null));
+
   const canSubmit =
     (editingServiceId ? true : !!form.equipmentId) &&
     form.description.trim() &&
-    (!canPrice || form.price !== "") &&
+    pricingValid &&
     form.deadlineDays !== "" &&
     form.type &&
     !isSubmitting;
+
+  const changeType = (type: string) => setForm((current) => ({ ...current, type }));
 
   const openCreateForm = () => {
     setForm(
       canPrice ? emptyForm : { ...emptyForm, type: SERVICE_TYPE_EXTERNO },
     );
     setEditingServiceId(null);
+    setEditingService(null);
+    setRoleHoursDirty(false);
     setIsFormOpen(true);
     setMessage("");
     setErrorMessage("");
@@ -123,11 +167,21 @@ const Servicos = () => {
     setForm({
       equipmentId: service.equipmentId,
       description: service.description,
-      price: typeof service.price === "number" ? String(service.price) : "",
       deadlineDays: String(service.deadlineDays),
       type: String(Number(service.type)),
+      classification: String(normalizeClassification(service.classification) ?? ""),
+      financialPrice: moneyField(service.financialPrice ?? service.price),
+      commercialPrice: moneyField(service.commercialPrice ?? service.price),
+      commercialWeight: moneyField(service.commercialWeight) || "100",
+      roleHours: (service.roleHours ?? []).map((item) => ({
+        role: item.role,
+        hours: String(item.hours),
+        hourlyRate: moneyField(item.hourlyRate) || "0",
+      })),
     });
     setEditingServiceId(service.id);
+    setEditingService(service);
+    setRoleHoursDirty(false);
     setIsFormOpen(true);
     setMessage("");
     setErrorMessage("");
@@ -136,6 +190,8 @@ const Servicos = () => {
   const closeForm = () => {
     setForm(emptyForm);
     setEditingServiceId(null);
+    setEditingService(null);
+    setRoleHoursDirty(false);
     setIsFormOpen(false);
   };
 
@@ -151,12 +207,34 @@ const Servicos = () => {
 
     setIsSubmitting(true);
 
+    // Engenheiro nunca envia campos de preço: o backend mantém os valores atuais.
+    const financialPrice = Number(form.financialPrice);
+    const commercialPrice = Number(form.commercialPrice);
+    const commercialWeight = Number(form.commercialWeight || 100);
+    const pricing = canPrice
+      ? {
+          price: computeFinalPrice(financialPrice, commercialPrice, commercialWeight),
+          financialPrice,
+          commercialPrice,
+          commercialWeight,
+          ...(!editingServiceId || roleHoursDirty
+            ? {
+                roleHours: form.roleHours.map((row) => ({
+                  role: row.role.trim(),
+                  hours: Number(row.hours),
+                  hourlyRate: Number(row.hourlyRate),
+                })),
+              }
+            : {}),
+        }
+      : {};
+
     try {
       if (editingServiceId) {
         const payload: UpdateServicePayload = {
           description: form.description.trim(),
-          // Engenheiro never sends price fields: the backend keeps the existing values.
-          ...(canPrice ? { price: Number(form.price) } : {}),
+          classification: form.classification === "" ? null : Number(form.classification),
+          ...pricing,
           deadlineDays: Number(form.deadlineDays),
           type: Number(form.type),
         };
@@ -169,7 +247,8 @@ const Servicos = () => {
         const payload: CreateServicePayload = {
           equipmentId: form.equipmentId,
           description: form.description.trim(),
-          ...(canPrice ? { price: Number(form.price) } : {}),
+          classification: form.classification === "" ? null : Number(form.classification),
+          ...pricing,
           deadlineDays: Number(form.deadlineDays),
           type: Number(form.type),
         };
@@ -229,7 +308,7 @@ const Servicos = () => {
       </div>
 
       <Dialog open={isFormOpen} onOpenChange={(open) => !open && closeForm()}>
-        <DialogContent className="sm:max-w-[600px]">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[720px]">
           <form onSubmit={handleSubmit}>
             <DialogHeader className="mb-4">
               <div className="flex items-center justify-between gap-3 pr-6">
@@ -279,52 +358,81 @@ const Servicos = () => {
                 />
               </div>
 
-              {canPrice && (
-                <div className="flex flex-col gap-1">
-                  <label className="text-xs font-medium text-muted-foreground">Preço (R$)</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={form.price}
-                    onChange={(event) =>
-                      setForm((current) => ({ ...current, price: event.target.value }))
-                    }
-                    placeholder="0.00"
-                    className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
-                  />
-                </div>
-              )}
-
               <div className="flex flex-col gap-1">
-                <label className="text-xs font-medium text-muted-foreground">Prazo (dias)</label>
+                <label className="text-xs font-medium text-muted-foreground" htmlFor="service-deadline">Prazo (dias)</label>
                 <input
+                  id="service-deadline"
                   type="number"
                   min="0"
                   value={form.deadlineDays}
                   onChange={(event) =>
                     setForm((current) => ({ ...current, deadlineDays: event.target.value }))
                   }
+                  readOnly={deadlineReadOnly}
+                  aria-readonly={deadlineReadOnly}
                   placeholder="0"
-                  className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
+                  className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground read-only:cursor-not-allowed read-only:bg-muted read-only:text-muted-foreground"
                 />
+                {deadlineReadOnly && (
+                  <p className="text-[11px] text-muted-foreground">
+                    Serviço Externo: o prazo é definido pelo Engenheiro.
+                  </p>
+                )}
               </div>
 
               <div className="flex flex-col gap-1">
                 <label className="text-xs font-medium text-muted-foreground">Tipo</label>
                 <select
                   value={form.type}
-                  onChange={(event) =>
-                    setForm((current) => ({ ...current, type: event.target.value }))
-                  }
+                  onChange={(event) => changeType(event.target.value)}
                   disabled={!canPrice}
                   className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <option value={SERVICE_TYPE_INTERNO}>Interno</option>
-                  <option value={SERVICE_TYPE_EXTERNO}>Externo</option>
+                  <option value={SERVICE_TYPE_EXTERNO} disabled={canPrice && !editingServiceId}>
+                    Externo
+                  </option>
                 </select>
+                {canPrice && !editingServiceId && (
+                  <p className="text-[11px] text-muted-foreground">
+                    Serviço Externo é cadastrado apenas pelo Engenheiro.
+                  </p>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label className="text-xs font-medium text-muted-foreground" htmlFor="service-classification">
+                  Classificação (selo NATEL)
+                </label>
+                <select
+                  id="service-classification"
+                  value={form.classification}
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, classification: event.target.value }))
+                  }
+                  className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground"
+                >
+                  <option value="">Sem classificação</option>
+                  <option value={SERVICE_CLASSIFICATION.Rastreavel}>Rastreável</option>
+                  <option value={SERVICE_CLASSIFICATION.Acreditado}>Acreditado</option>
+                </select>
+                <p className="text-[11px] text-muted-foreground">
+                  Rastreáveis e Acreditados não podem ser misturados na mesma proposta.
+                </p>
               </div>
             </div>
+
+            {canPrice && (
+              <ServicePricingSection
+                value={form}
+                onChange={(patch) => {
+                  if (patch.roleHours) setRoleHoursDirty(true);
+                  setForm((current) => ({ ...current, ...patch }));
+                }}
+                savedBasePrice={editingService?.basePrice}
+                knownRoles={knownRoles}
+              />
+            )}
 
             <DialogFooter className="mt-6">
               <button
@@ -402,7 +510,9 @@ const Servicos = () => {
               <tr className="border-b border-border text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 <th className="px-6 py-4">Descrição</th>
                 <th className="px-6 py-4">Equipamento</th>
-                {canSeePrices && <th className="px-6 py-4">Preço</th>}
+                {canSeePrices && <th className="px-6 py-4">Preço final</th>}
+                {canSeePrices && <th className="px-6 py-4">Preço-base</th>}
+                {canSeePrices && <th className="px-6 py-4">Horas</th>}
                 <th className="px-6 py-4">Prazo</th>
                 <th className="px-6 py-4">Tipo</th>
                 <th className="px-6 py-4">Ações</th>
@@ -411,7 +521,7 @@ const Servicos = () => {
             <tbody>
               {isLoading && (
                 <tr>
-                  <td className="px-6 py-8 text-center text-muted-foreground" colSpan={canSeePrices ? 6 : 5}>
+                  <td className="px-6 py-8 text-center text-muted-foreground" colSpan={canSeePrices ? 8 : 5}>
                     Carregando serviços...
                   </td>
                 </tr>
@@ -419,7 +529,7 @@ const Servicos = () => {
 
               {!isLoading && filteredServices.length === 0 && (
                 <tr>
-                  <td className="px-6 py-8 text-center text-muted-foreground" colSpan={canSeePrices ? 6 : 5}>
+                  <td className="px-6 py-8 text-center text-muted-foreground" colSpan={canSeePrices ? 8 : 5}>
                     Nenhum serviço encontrado.
                   </td>
                 </tr>
@@ -433,6 +543,7 @@ const Servicos = () => {
                   >
                     <td className="px-6 py-4 font-medium">
                       {service.description}
+                      <NatelBadge classification={service.classification} compact={false} className="ml-2 align-middle" />
                       {service.version ? (
                         <span className="ml-2 rounded-full border border-border px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">
                           v{service.version}
@@ -445,6 +556,18 @@ const Servicos = () => {
                     {canSeePrices && (
                       <td className="px-6 py-4 text-muted-foreground">
                         {money(service.price) ?? ""}
+                      </td>
+                    )}
+                    {canSeePrices && (
+                      <td className="px-6 py-4 text-muted-foreground">
+                        {money(service.basePrice) ?? ""}
+                      </td>
+                    )}
+                    {canSeePrices && (
+                      <td className="px-6 py-4 text-muted-foreground">
+                        {(service.roleHours ?? []).length > 0
+                          ? formatHours(computeTotalHours(service.roleHours ?? []))
+                          : "—"}
                       </td>
                     )}
                     <td className="px-6 py-4 text-muted-foreground">

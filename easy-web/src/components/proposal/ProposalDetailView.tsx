@@ -6,6 +6,8 @@ import AdminLayout from "@/components/AdminLayout";
 import InfoRow from "@/components/InfoRow";
 import DeliverableChips from "@/components/proposal/DeliverableChips";
 import ProposalItemsSnapshot from "@/components/proposal/ProposalItemsSnapshot";
+import NatelBadge from "@/components/proposal/NatelBadge";
+import { NatelTemplateCard } from "@/components/proposal/NatelPreviewPanel";
 import ProposalRevisionDialog from "@/components/proposal/ProposalRevisionDialog";
 import ShareLinkButton from "@/components/proposal/ShareLinkButton";
 import { ProposalRevisionsPanel, ProposalTimeline } from "@/components/proposal/ProposalSidePanels";
@@ -192,8 +194,9 @@ const ProposalDetailView = ({ proposalId, basePath, backTo }: ProposalDetailView
 
           <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
             <div>
-              <h1 className="font-heading text-2xl font-bold tracking-tight">
+              <h1 className="flex flex-wrap items-center gap-2 font-heading text-2xl font-bold tracking-tight">
                 {proposal.displayCode || proposal.code}
+                {proposal.natel?.hasSeal && <NatelBadge classification={proposal.natel.classification} />}
               </h1>
               <p className="mt-1 text-sm text-muted-foreground">
                 Emitida em {formatDate(proposal.createdAt)} - Responsável:{" "}
@@ -491,7 +494,10 @@ const ProposalDetailView = ({ proposalId, basePath, backTo }: ProposalDetailView
               <ProposalTimeline events={proposal.events} />
             </div>
 
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 space-y-4">
+              {proposal.natel?.hasSeal && (
+                <NatelTemplateCard natel={proposal.natel} classification={proposal.natel.classification} />
+              )}
               <ProposalItemsSnapshot items={proposal.items} />
             </div>
           </div>

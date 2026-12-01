@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useCanSeePrices } from "@/hooks/use-can-see-prices";
 import { formatHours, getServiceTypeLabel, ProposalItemDto } from "@/lib/catalog";
+import NatelBadge from "@/components/proposal/NatelBadge";
 
 const HtmlBlock = ({ html }: { html: string }) => (
   <div
@@ -109,7 +110,10 @@ const ItemCard = ({ item, index }: { item: ProposalItemDto; index: number }) => 
           <tbody>
             {item.services.map((service) => (
               <tr key={service.id} className="border-b border-border last:border-0 align-top">
-                <td className="py-3 pr-4 font-medium">{service.description}</td>
+                <td className="py-3 pr-4 font-medium">
+                  {service.description}
+                  <NatelBadge classification={service.classification} className="ml-2 align-middle" />
+                </td>
                 <td className="py-3 pr-4 text-muted-foreground">
                   {getServiceTypeLabel(service.type)}
                 </td>
