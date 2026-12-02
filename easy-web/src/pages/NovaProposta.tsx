@@ -198,6 +198,7 @@ const NovaProposta = () => {
   };
 
   const serviceById = useMemo(() => new Map(services.map((service) => [service.id, service])), [services]);
+  const hasAccreditedItem = items.some((item) => item.serviceIds.some((id) => serviceById.get(id)?.isAccredited));
   const total = draftTotal(items, serviceById);
   const byType = draftTotalsByType(items, serviceById);
   const discount = computeDiscount(total, details.discountType, details.discountValue);
@@ -389,7 +390,7 @@ const NovaProposta = () => {
           </Section>
 
           <Section step={3} title="Entrega" description="O que o cliente recebe ao final e em que idioma.">
-            <DeliveryFields draft={details} onChange={patchDetails} disabled={busy} />
+            <DeliveryFields draft={details} onChange={patchDetails} disabled={busy} automaticSeal={hasAccreditedItem} />
           </Section>
 
           <Section step={4} title="Condições comerciais">

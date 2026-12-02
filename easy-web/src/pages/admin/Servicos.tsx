@@ -79,8 +79,10 @@ const moneyField = (value: number | null | undefined) =>
 
 const isValidHours = (value: string) => value !== "" && Number.isFinite(Number(value)) && Number(value) >= 0;
 
-const inputClass =
-  "rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground disabled:cursor-not-allowed disabled:opacity-60 read-only:cursor-not-allowed read-only:bg-muted read-only:text-muted-foreground";
+const selectClass =
+  "rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground disabled:cursor-not-allowed disabled:opacity-60";
+/** Só para <input>: o seletor :read-only também casa com <select>, que nunca é editável como texto. */
+const inputClass = `${selectClass} read-only:cursor-not-allowed read-only:bg-muted read-only:text-muted-foreground`;
 
 /** Tecnologias (nomes) do equipamento como estão no formulário. */
 const technologyNamesOf = (equipment: EquipmentFormValue) =>
@@ -520,14 +522,32 @@ const Servicos = () => {
                 </p>
               )}
 
-              <EquipmentFields
-                value={form.equipment}
-                onChange={setEquipmentForm}
-                manufacturers={manufacturers}
-                readOnly={!canOperate}
-                showActive={false}
-                idPrefix="service-equipment"
-              />
+              {canOperate ? (
+                <EquipmentFields
+                  value={form.equipment}
+                  onChange={setEquipmentForm}
+                  manufacturers={manufacturers}
+                  readOnly={false}
+                  showActive={false}
+                  idPrefix="service-equipment"
+                />
+              ) : (
+                <details className="rounded-lg border border-border px-4 py-3">
+                  <summary className="cursor-pointer text-sm text-muted-foreground">
+                    Ver dados do equipamento (somente leitura)
+                  </summary>
+                  <div className="mt-4">
+                    <EquipmentFields
+                      value={form.equipment}
+                      onChange={setEquipmentForm}
+                      manufacturers={manufacturers}
+                      readOnly
+                      showActive={false}
+                      idPrefix="service-equipment"
+                    />
+                  </div>
+                </details>
+              )}
             </section>
 
             <section className="mt-6 space-y-4 border-t border-border pt-5">
@@ -542,7 +562,7 @@ const Servicos = () => {
                     value={form.technologyName}
                     disabled={!canOperate}
                     onChange={(event) => setForm((current) => ({ ...current, technologyName: event.target.value }))}
-                    className={inputClass}
+                    className={selectClass}
                   >
                     <option value="">Selecione a tecnologia</option>
                     {technologyOptions.map((name) => (
@@ -564,7 +584,7 @@ const Servicos = () => {
                     value={form.type}
                     onChange={(event) => setForm((current) => ({ ...current, type: event.target.value }))}
                     disabled={!canOperate}
-                    className={inputClass}
+                    className={selectClass}
                   >
                     <option value={SERVICE_TYPE_INTERNO}>Interno</option>
                     <option value={SERVICE_TYPE_EXTERNO} disabled={!isEngineer && !wasExterno}>
@@ -783,7 +803,7 @@ const Servicos = () => {
                         : "—"}
                     </td>
                     <td className="px-6 py-4 text-muted-foreground">
-                      {service.deadlineDays} dias
+                      {service.deadlineDays} {service.deadlineDays === 1 ? "dia" : "dias"}
                     </td>
                     <td className="px-6 py-4">
                       <span

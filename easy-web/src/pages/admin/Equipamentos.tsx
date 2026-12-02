@@ -239,6 +239,18 @@ const Equipamentos = () => {
                             Acreditado
                           </span>
                         )}
+                        {equipment.sourceEquipmentId && (
+                          <span
+                            title={`Criado a partir de outro equipamento ao cadastrar um serviço${
+                              equipments.find((item) => item.id === equipment.sourceEquipmentId)?.name
+                                ? ` (origem: ${equipments.find((item) => item.id === equipment.sourceEquipmentId)?.name})`
+                                : ""
+                            }`}
+                            className="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
+                          >
+                            Instância
+                          </span>
+                        )}
                       </div>
                     </td>
                     <td className="px-6 py-4">
