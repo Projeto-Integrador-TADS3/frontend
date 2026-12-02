@@ -16,3 +16,13 @@ describe("perfis", () => {
     expect(isAdmin(ROLES.Admin)).toBe(true);
   });
 });
+
+describe("cadastros técnicos", () => {
+  it("Engenheiro e Admin mantêm; Comercial só visualiza", async () => {
+    const { canManageCatalog } = await import("@/lib/roles");
+    expect(canManageCatalog(ROLES.Engenheiro)).toBe(true);
+    expect(canManageCatalog(ROLES.Admin)).toBe(true);
+    expect(canManageCatalog(ROLES.Comercial)).toBe(false);
+    expect(canManageCatalog(undefined)).toBe(false);
+  });
+});

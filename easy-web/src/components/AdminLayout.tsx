@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { NavLink } from "@/components/NavLink";
-import { Search, HelpCircle, LayoutDashboard, FileText, Users, Monitor, LogOut, Factory, Wrench, ShieldAlert, History, Building2 } from "lucide-react";
+import { Search, HelpCircle, LayoutDashboard, FileText, Users, Monitor, LogOut, Factory, Wrench, History, Building2, BarChart3 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
-import { isEngenheiro, isAdmin, ROLES } from "@/lib/roles";
+import { isAdmin, ROLES } from "@/lib/roles";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,9 +30,9 @@ const navItems = [
   { label: "Painel", icon: LayoutDashboard, to: "/admin" },
   { label: "Propostas", icon: FileText, to: "/admin/propostas" },
   { label: "Clientes", icon: Users, to: "/admin/clientes" },
+  { label: "Relatórios", icon: BarChart3, to: "/admin/relatorios" },
   { label: "Fabricantes", icon: Factory, to: "/admin/fabricantes" },
   { label: "Organismos e Laboratórios", icon: Building2, to: "/admin/organismos" },
-  { label: "Análises Críticas", icon: ShieldAlert, to: "/admin/analises-criticas" },
   { label: "Serviços", icon: Wrench, to: "/admin/servicos" },
   { label: "Equipamentos", icon: Monitor, to: "/admin/equipamentos" },
   { label: "Modelo da proposta", icon: FileText, to: "/admin/modelo-proposta" },
@@ -64,7 +64,6 @@ const AdminLayout = ({ children, title }: AdminLayoutProps) => {
     role === ROLES.Admin ? "Administração" : role === ROLES.Comercial ? "Comercial" : "Engenharia";
 
   const visibleNavItems = navItems.filter((item) => {
-    if (item.to === "/admin/fabricantes" || item.to === "/admin/organismos") return !isEngenheiro(session?.user.role);
     if (item.to === "/admin/historico" || item.to === "/admin/usuarios" || item.to === "/admin/modelo-proposta") return isAdmin(session?.user.role);
     return true;
   });

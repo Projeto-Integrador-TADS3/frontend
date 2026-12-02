@@ -1,8 +1,11 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Check, Plus, Trash2 } from "lucide-react";
 import { useCanSeePrices } from "@/hooks/use-can-see-prices";
-import { EquipmentDto, getServiceTypeLabel, ServiceDto } from "@/lib/catalog";
+import { EquipmentDto, getEquipmentTypeLabel, getServiceTypeLabel, ServiceDto } from "@/lib/catalog";
 import FormCombobox from "@/components/FormCombobox";
+import NatelBadge from "@/components/proposal/NatelBadge";
+import NatelPreviewPanel from "@/components/proposal/NatelPreviewPanel";
+import { classificationOf, resolveProposalClassification } from "@/lib/natel";
 import {
   createEmptyDraftItem,
   DraftProposalItem,
@@ -18,8 +21,50 @@ interface ProposalItemsBuilderProps {
   disabled?: boolean;
 }
 
+
+const SERVICE_TYPE_EXTERNO = 2;
+const UNPRICED_EXTERNAL_MESSAGE =
+  "serviço Externo ainda sem preço. Peça ao Comercial para precificá-lo em Serviços antes de incluir na proposta.";
+
+/** Externo nasce sem preço (cadastrado pelo Engenheiro) até o Comercial precificar. */
+const isUnpricedExternal = (service: { type?: number | string; price?: number | null }) =>
+  Number(service.type) === SERVICE_TYPE_EXTERNO && typeof service.price === "number" && service.price <= 0;
+
 const fieldClass =
   "w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none transition-colors focus:border-foreground disabled:cursor-not-allowed disabled:opacity-60";
+
+/**
+ * Opções do seletor de equipamento. Instâncias criadas no serviço podem repetir o nome do
+ * original, então nomes repetidos levam o modelo no rótulo e a descrição diz o tipo e a origem.
+ */
+const equipmentOptions = (equipments: EquipmentDto[], selectedId: string) => {
+  const visible = equipments.filter((option) => option.isActive || option.id === selectedId);
+  const nameCount = new Map<string, number>();
+  visible.forEach((option) => {
+    const key = option.name.trim().toLowerCase();
+    nameCount.set(key, (nameCount.get(key) ?? 0) + 1);
+  });
+  return visible.map((option) => {
+    const repeated = (nameCount.get(option.name.trim().toLowerCase()) ?? 0) > 1;
+    const source = option.sourceEquipmentId
+      ? equipments.find((candidate) => candidate.id === option.sourceEquipmentId)
+      : undefined;
+    return {
+      value: option.id,
+      label: `${option.name}${repeated && option.model ? ` (${option.model})` : ""}${!option.isActive ? " (inativo)" : ""}`,
+      description: [
+        option.model,
+        option.manufacturerName,
+        getEquipmentTypeLabel(option.type),
+        option.isAccredited ? "Acreditado" : "",
+        option.sourceEquipmentId ? `instância de ${source ? `${source.name} ${source.model}`.trim() : "outro equipamento"}` : "",
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      keywords: [option.model, option.manufacturerName ?? ""],
+    };
+  });
+};
 
 const ProposalItemsBuilder = ({
   items,
@@ -39,6 +84,20 @@ const ProposalItemsBuilder = ({
     [services],
   );
   const duplicateKeys = useMemo(() => findDuplicateKeys(items), [items]);
+  /** Item em que a última tentativa de incluir um serviço foi bloqueada (Externo sem preço). */
+  const [natelBlock, setNatelBlock] = useState<{ itemKey: string; message: string } | null>(null);
+
+  const selectedServiceIds = useMemo(
+    () => Array.from(new Set(items.flatMap((item) => item.serviceIds))),
+    [items],
+  );
+  const proposalClassification = useMemo(
+    () =>
+      resolveProposalClassification(
+        selectedServiceIds.map((id) => serviceById.get(id)).filter((service): service is ServiceDto => !!service),
+      ),
+    [selectedServiceIds, serviceById],
+  );
 
   const updateItem = (key: string, patch: Partial<DraftProposalItem>) => {
     onChange(items.map((item) => (item.key === key ? { ...item, ...patch } : item)));
@@ -51,6 +110,7 @@ const ProposalItemsBuilder = ({
   const handleEquipmentChange = (item: DraftProposalItem, equipmentId: string) => {
     const equipment = equipmentById.get(equipmentId);
     const technologies = equipment?.technologies ?? [];
+    setNatelBlock(null);
     updateItem(item.key, {
       equipmentId,
       technologyId: technologies.length === 1 ? technologies[0].id : "",
@@ -59,6 +119,13 @@ const ProposalItemsBuilder = ({
   };
 
   const toggleService = (item: DraftProposalItem, serviceId: string) => {
+    const service = serviceById.get(serviceId);
+    const isAdding = !item.serviceIds.includes(serviceId);
+    if (isAdding && service && isUnpricedExternal(service)) {
+      setNatelBlock({ itemKey: item.key, message: `"${service.label}": ${UNPRICED_EXTERNAL_MESSAGE}` });
+      return;
+    }
+    setNatelBlock(null);
     updateItem(item.key, {
       serviceIds: item.serviceIds.includes(serviceId)
         ? item.serviceIds.filter((id) => id !== serviceId)
@@ -68,6 +135,10 @@ const ProposalItemsBuilder = ({
 
   return (
     <div className="space-y-4">
+      {proposalClassification !== null && (
+        <NatelPreviewPanel classification={proposalClassification} serviceIds={selectedServiceIds} />
+      )}
+
       {items.length === 0 && (
         <p className="rounded-lg border border-dashed border-border bg-card px-4 py-6 text-center text-sm text-muted-foreground">
           Nenhum item adicionado. Clique em "Adicionar item" para escolher um equipamento.
@@ -77,8 +148,14 @@ const ProposalItemsBuilder = ({
       {items.map((item, index) => {
         const equipment = equipmentById.get(item.equipmentId);
         const technologies = equipment?.technologies ?? [];
+        const selectedTechnology = technologies.find((technology) => technology.id === item.technologyId);
+        // Cada serviço atende uma tecnologia do equipamento: mostra só os da tecnologia escolhida.
         const equipmentServices = services.filter(
-          (service) => service.equipmentId === item.equipmentId,
+          (service) =>
+            service.equipmentId === item.equipmentId &&
+            (!selectedTechnology?.technologyId ||
+              !service.technologyId ||
+              service.technologyId === selectedTechnology.technologyId),
         );
         const isDuplicate = duplicateKeys.has(item.key);
         const subtotal = canSeePrices ? draftItemSubtotal(item, serviceById) : null;
@@ -116,13 +193,7 @@ const ProposalItemsBuilder = ({
                   placeholder="Selecione um equipamento"
                   searchPlaceholder="Buscar por nome, modelo ou fabricante..."
                   emptyText="Nenhum equipamento encontrado."
-                  options={equipments
-                    .filter((option) => option.isActive || option.id === item.equipmentId)
-                    .map((option) => ({
-                      value: option.id,
-                      label: `${option.name}${!option.isActive ? " (inativo)" : ""}`,
-                      description: [option.model, option.manufacturerName].filter(Boolean).join(" · "),
-                    }))}
+                  options={equipmentOptions(equipments, item.equipmentId)}
                 />
               </div>
 
@@ -133,7 +204,7 @@ const ProposalItemsBuilder = ({
                 <select
                   value={item.technologyId}
                   disabled={disabled || !equipment}
-                  onChange={(event) => updateItem(item.key, { technologyId: event.target.value })}
+                  onChange={(event) => updateItem(item.key, { technologyId: event.target.value, serviceIds: [] })}
                   className={fieldClass}
                 >
                   <option value="">
@@ -196,23 +267,29 @@ const ProposalItemsBuilder = ({
               )}
               {equipment && equipmentServices.length === 0 && (
                 <p className="text-xs text-muted-foreground">
-                  Nenhum serviço cadastrado para este equipamento.
+                  Nenhum serviço cadastrado para este equipamento{selectedTechnology ? " nesta tecnologia" : ""}.
                 </p>
               )}
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {equipmentServices.map((service) => {
                   const isSelected = item.serviceIds.includes(service.id);
                   const price = money(service.price);
+                  const unpriced = !isSelected && isUnpricedExternal(service);
+                  const incompatible = unpriced;
                   return (
                     <button
                       key={service.id}
                       type="button"
                       disabled={disabled}
                       onClick={() => toggleService(item, service.id)}
+                      aria-disabled={incompatible}
+                      title={unpriced ? UNPRICED_EXTERNAL_MESSAGE : undefined}
                       className={`flex items-start gap-3 rounded-lg border p-3 text-left transition-colors ${
                         isSelected
                           ? "border-foreground bg-accent/50"
-                          : "border-border hover:border-muted-foreground/50"
+                          : incompatible
+                            ? "cursor-not-allowed border-dashed border-border opacity-50"
+                            : "border-border hover:border-muted-foreground/50"
                       }`}
                     >
                       <span
@@ -224,11 +301,16 @@ const ProposalItemsBuilder = ({
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="flex items-start justify-between gap-2">
-                          <span className="text-sm font-medium">{service.description}</span>
-                          {price && <span className="shrink-0 text-xs font-semibold">{price}</span>}
+                          <span className="text-sm font-medium">{service.label}</span>
+                          {unpriced ? (
+                            <span className="shrink-0 text-xs font-semibold text-amber-600">Aguardando preço</span>
+                          ) : (
+                            price && <span className="shrink-0 text-xs font-semibold">{price}</span>
+                          )}
                         </span>
-                        <span className="mt-0.5 block text-xs text-muted-foreground">
+                        <span className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                           {getServiceTypeLabel(service.type)} - {service.deadlineDays} dias
+                          <NatelBadge classification={classificationOf(service)} />
                         </span>
                       </span>
                     </button>
@@ -236,6 +318,12 @@ const ProposalItemsBuilder = ({
                 })}
               </div>
             </div>
+
+            {natelBlock?.itemKey === item.key && (
+              <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">
+                {natelBlock.message}
+              </p>
+            )}
 
             {canSeePrices && subtotal !== null && item.serviceIds.length > 0 && (
               <div className="mt-4 flex items-center justify-between border-t border-border pt-3 text-sm">

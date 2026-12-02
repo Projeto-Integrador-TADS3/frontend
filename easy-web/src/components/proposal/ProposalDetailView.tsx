@@ -6,6 +6,8 @@ import AdminLayout from "@/components/AdminLayout";
 import InfoRow from "@/components/InfoRow";
 import DeliverableChips from "@/components/proposal/DeliverableChips";
 import ProposalItemsSnapshot from "@/components/proposal/ProposalItemsSnapshot";
+import NatelBadge from "@/components/proposal/NatelBadge";
+import { NatelTemplateCard } from "@/components/proposal/NatelPreviewPanel";
 import ProposalRevisionDialog from "@/components/proposal/ProposalRevisionDialog";
 import ShareLinkButton from "@/components/proposal/ShareLinkButton";
 import { ProposalRevisionsPanel, ProposalTimeline } from "@/components/proposal/ProposalSidePanels";
@@ -40,6 +42,9 @@ interface ProposalDetailViewProps {
   backTo: string;
 }
 
+
+/** Em execução (3) e Concluída (4) só valem para propostas aprovadas. */
+const EXECUTION_STAGES = new Set([3, 4]);
 
 const ProposalDetailView = ({ proposalId, basePath, backTo }: ProposalDetailViewProps) => {
   const navigate = useNavigate();
@@ -106,6 +111,7 @@ const ProposalDetailView = ({ proposalId, basePath, backTo }: ProposalDetailView
   };
 
   const isCurrent = proposal?.isCurrentRevision ?? false;
+  const isPendingDecision = Number(proposal?.status) === 1;
   const isApproved = Number(proposal?.status) === 2;
   const editLock = proposal?.editLock;
   const lockedByOther = isLockActive(editLock) && !editLock?.isMine;
@@ -192,8 +198,9 @@ const ProposalDetailView = ({ proposalId, basePath, backTo }: ProposalDetailView
 
           <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
             <div>
-              <h1 className="font-heading text-2xl font-bold tracking-tight">
+              <h1 className="flex flex-wrap items-center gap-2 font-heading text-2xl font-bold tracking-tight">
                 {proposal.displayCode || proposal.code}
+                {proposal.natel?.hasSeal && <NatelBadge classification={proposal.natel.classification} />}
               </h1>
               <p className="mt-1 text-sm text-muted-foreground">
                 Emitida em {formatDate(proposal.createdAt)} - Responsável:{" "}
@@ -268,8 +275,8 @@ const ProposalDetailView = ({ proposalId, basePath, backTo }: ProposalDetailView
                   </p>
                 )}
               </div>
-              {/* Aprovar/reprovar é decisão comercial; o engenheiro só acompanha a etapa. */}
-              {canManage && isCurrent && (
+              {/* Aprovar/reprovar é decisão comercial e definitiva; o engenheiro só acompanha a etapa. */}
+              {canManage && isCurrent && isPendingDecision && (
                 <div className="flex gap-2">
                   <button
                     type="button"
@@ -310,11 +317,14 @@ const ProposalDetailView = ({ proposalId, basePath, backTo }: ProposalDetailView
                   onChange={(event) => stageMutation.mutate(Number(event.target.value))}
                   className="rounded-lg border border-input bg-background px-4 py-2 text-sm outline-none transition-colors focus:border-foreground disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {Object.entries(PROPOSAL_STAGE_LABELS).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
+                  {Object.entries(PROPOSAL_STAGE_LABELS).map(([value, label]) => {
+                    const needsApproval = EXECUTION_STAGES.has(Number(value)) && !isApproved;
+                    return (
+                      <option key={value} value={value} disabled={needsApproval}>
+                        {needsApproval ? `${label} (só após aprovação)` : label}
+                      </option>
+                    );
+                  })}
                 </select>
               )}
             </div>
@@ -500,7 +510,10 @@ const ProposalDetailView = ({ proposalId, basePath, backTo }: ProposalDetailView
               <ProposalTimeline events={proposal.events} />
             </div>
 
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 space-y-4">
+              {proposal.natel?.hasSeal && (
+                <NatelTemplateCard natel={proposal.natel} classification={proposal.natel.classification} />
+              )}
               <ProposalItemsSnapshot items={proposal.items} />
             </div>
           </div>

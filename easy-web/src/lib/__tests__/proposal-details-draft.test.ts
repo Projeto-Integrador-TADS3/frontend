@@ -198,8 +198,8 @@ describe("detailsDraftToPayload", () => {
 
 describe("draftTotalsByType", () => {
   const services = new Map<string, ServiceDto>([
-    ["s1", { id: "s1", equipmentId: "e", description: "", price: 100, deadlineDays: 1, type: 1 }],
-    ["s2", { id: "s2", equipmentId: "e", description: "", price: 50, deadlineDays: 1, type: "Externo" }],
+    ["s1", { id: "s1", equipmentId: "e", equipmentName: "", isAccredited: false, technologyId: null, technologyName: "", label: "", engineerHours: 0, technicianHours: 0, price: 100, deadlineDays: 1, type: 1 }],
+    ["s2", { id: "s2", equipmentId: "e", equipmentName: "", isAccredited: false, technologyId: null, technologyName: "", label: "", engineerHours: 0, technicianHours: 0, price: 50, deadlineDays: 1, type: "Externo" }],
   ]);
   const item = (serviceIds: string[], equipmentQuantity = "2"): DraftProposalItem => ({
     key: "k",
@@ -267,7 +267,7 @@ describe("undoPrefill", () => {
 
 describe("draftTotal", () => {
   const services = new Map<string, ServiceDto>([
-    ["s1", { id: "s1", equipmentId: "e", description: "", price: 100, deadlineDays: 1, type: 1 }],
+    ["s1", { id: "s1", equipmentId: "e", equipmentName: "", isAccredited: false, technologyId: null, technologyName: "", label: "", engineerHours: 0, technicianHours: 0, price: 100, deadlineDays: 1, type: 1 }],
   ]);
   const item = (serviceIds: string[]): DraftProposalItem => ({
     key: "k",

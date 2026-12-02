@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useCanSeePrices } from "@/hooks/use-can-see-prices";
 import { formatHours, getServiceTypeLabel, ProposalItemDto } from "@/lib/catalog";
+import NatelBadge from "@/components/proposal/NatelBadge";
 
 const HtmlBlock = ({ html }: { html: string }) => (
   <div
@@ -62,23 +63,25 @@ const ItemCard = ({ item, index }: { item: ProposalItemDto; index: number }) => 
         <div className="space-y-1">
           <p className="text-xs text-muted-foreground">Tecnologia</p>
           <p className="font-semibold">{item.technologyName || "-"}</p>
-          <Expandable label="Descrição da tecnologia" html={item.technologyDescription} />
+          <Expandable label="Escopo da tecnologia" html={item.technologyDescription} />
         </div>
         <div className="space-y-1">
-          <p className="text-xs text-muted-foreground">Análise crítica</p>
-          <p className="font-semibold">
-            {item.criticalAnalysisTitle || "-"}
-            {item.criticalAnalysisVersion ? (
-              <span className="ml-1 text-xs font-normal text-muted-foreground">
-                v{item.criticalAnalysisVersion}
-              </span>
-            ) : null}
-          </p>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-muted-foreground">Horas dos serviços</p>
+          <p className="text-sm">
             Engenheiro: {formatHours(item.engineerHours)} · Técnico:{" "}
             {formatHours(item.technicianHours)}
           </p>
-          <Expandable label="Conteúdo da análise" html={item.criticalAnalysisContent} />
+          {/* Propostas antigas guardam a análise crítica, que deixou de existir no cadastro. */}
+          {item.criticalAnalysisTitle && (
+            <>
+              <p className="pt-1 text-xs text-muted-foreground">
+                Análise crítica (proposta antiga)
+                {item.criticalAnalysisVersion ? ` · v${item.criticalAnalysisVersion}` : ""}
+              </p>
+              <p className="font-semibold">{item.criticalAnalysisTitle}</p>
+              <Expandable label="Conteúdo da análise" html={item.criticalAnalysisContent} />
+            </>
+          )}
         </div>
         {item.requirement && (
           <div className="space-y-1">
@@ -109,7 +112,10 @@ const ItemCard = ({ item, index }: { item: ProposalItemDto; index: number }) => 
           <tbody>
             {item.services.map((service) => (
               <tr key={service.id} className="border-b border-border last:border-0 align-top">
-                <td className="py-3 pr-4 font-medium">{service.description}</td>
+                <td className="py-3 pr-4 font-medium">
+                  {service.description}
+                  <NatelBadge classification={service.classification} className="ml-2 align-middle" />
+                </td>
                 <td className="py-3 pr-4 text-muted-foreground">
                   {getServiceTypeLabel(service.type)}
                 </td>

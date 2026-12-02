@@ -35,12 +35,12 @@ export const queryKeys = {
     equipments: ["catalog", "equipments"] as const,
     services: ["catalog", "services"] as const,
     manufacturers: ["catalog", "manufacturers"] as const,
-    criticalAnalyses: ["catalog", "critical-analyses"] as const,
     /** Só ativos. Invalidar esta chave também atualiza a lista com inativos. */
     laboratories: ["catalog", "laboratories"] as const,
     laboratoriesAll: ["catalog", "laboratories", "all"] as const,
     certificationBodies: ["catalog", "certification-bodies"] as const,
     certificationBodiesAll: ["catalog", "certification-bodies", "all"] as const,
+    natelPreview: (serviceIds: string[]) => ["catalog", "natel-preview", [...serviceIds].sort()] as const,
   },
 };
 

@@ -10,15 +10,15 @@ export interface ManufacturerDto {
   updatedAt?: string | null;
 }
 
-export interface CriticalAnalysisDto {
+export interface ManufacturerModelDto {
   id: string;
-  title: string;
-  content: string;
-  engineerHours: number;
-  technicianHours: number;
-  version?: number;
-  createdAt?: string;
-  updatedAt?: string | null;
+  manufacturerId: string;
+  name: string;
+}
+
+export interface TechnologyDto {
+  id: string;
+  name: string;
 }
 
 export interface AuditLogDto {
@@ -45,7 +45,6 @@ export const AUDIT_ENTITIES = {
   Equipment: "Equipment",
   Service: "Service",
   Manufacturer: "Manufacturer",
-  CriticalAnalysis: "CriticalAnalysis",
   Client: "Client",
   Proposal: "Proposal",
   User: "User",
@@ -57,7 +56,9 @@ export const AUDIT_ENTITY_LABELS: Record<string, string> = {
   [AUDIT_ENTITIES.Equipment]: "Equipamento",
   [AUDIT_ENTITIES.Service]: "Serviço",
   [AUDIT_ENTITIES.Manufacturer]: "Fabricante",
-  [AUDIT_ENTITIES.CriticalAnalysis]: "Análise Crítica",
+  CriticalAnalysis: "Análise Crítica (extinta)",
+  Technology: "Tecnologia",
+  ManufacturerModelEntry: "Modelo do fabricante",
   [AUDIT_ENTITIES.Client]: "Cliente",
   [AUDIT_ENTITIES.Proposal]: "Proposta",
   [AUDIT_ENTITIES.User]: "Usuário",
@@ -106,9 +107,30 @@ export interface EquipmentPhotoDto {
 
 export interface EquipmentTechnologyDto {
   id: string;
+  /** Tecnologia do catálogo. */
+  technologyId: string | null;
   name: string;
-  description: string;
+  /** Escopo da tecnologia neste equipamento (HTML). */
+  scope: string;
 }
+
+/** Tipo do equipamento: sempre Ensaio ou Calibração. */
+export const EQUIPMENT_TYPE = {
+  Ensaio: 1,
+  Calibracao: 2,
+} as const;
+
+export const EQUIPMENT_TYPE_LABELS: Record<number, string> = {
+  [EQUIPMENT_TYPE.Ensaio]: "Ensaio",
+  [EQUIPMENT_TYPE.Calibracao]: "Calibração",
+};
+
+export const normalizeEquipmentType = (value: unknown): number => {
+  if (value === "Calibracao" || Number(value) === EQUIPMENT_TYPE.Calibracao) return EQUIPMENT_TYPE.Calibracao;
+  return EQUIPMENT_TYPE.Ensaio;
+};
+
+export const getEquipmentTypeLabel = (value: unknown) => EQUIPMENT_TYPE_LABELS[normalizeEquipmentType(value)];
 
 export interface EquipmentDto {
   id: string;
@@ -116,9 +138,12 @@ export interface EquipmentDto {
   manufacturerId: string;
   manufacturerName?: string;
   model: string;
-  requirement: string;
-  scope: string;
-  criticalAnalysisId: string;
+  manufacturerModelId?: string | null;
+  type: number | string;
+  /** Acreditado: a proposta recebe o selo Anatel automaticamente. */
+  isAccredited: boolean;
+  /** Equipamento de origem, quando esta instância nasceu de uma alteração feita no serviço. */
+  sourceEquipmentId?: string | null;
   isActive: boolean;
   technologies: EquipmentTechnologyDto[];
   version?: number;
@@ -135,18 +160,19 @@ type RawEquipmentDto = Omit<EquipmentDto, "photos" | "technologies"> & {
 };
 
 export interface EquipmentTechnologyPayload {
-  id?: string;
+  /** Sem id, a tecnologia é procurada pelo nome e criada no catálogo se não existir. */
+  technologyId?: string | null;
   name: string;
-  description?: string;
+  scope?: string;
 }
 
 export interface CreateEquipmentPayload {
   name: string;
   manufacturerId: string;
+  /** Nome do modelo; se não existir para o fabricante, é criado. */
   model: string;
-  requirement: string;
-  scope: string;
-  criticalAnalysisId: string;
+  type: number;
+  isAccredited: boolean;
   isActive: boolean;
   technologies: EquipmentTechnologyPayload[];
 }
@@ -166,7 +192,16 @@ export interface ServiceRoleHourDto {
 export interface ServiceDto {
   id: string;
   equipmentId: string;
-  description: string;
+  equipmentName: string;
+  equipmentType?: number | string | null;
+  /** Equipamento acreditado: gera o selo Anatel na proposta. */
+  isAccredited: boolean;
+  technologyId: string | null;
+  technologyName: string;
+  /** Identificação do serviço: tipo do equipamento, tecnologia e equipamento. */
+  label: string;
+  engineerHours: number;
+  technicianHours: number;
   price?: number;
   basePrice?: number;
   financialPrice?: number;
@@ -239,20 +274,43 @@ export interface UpdateUserPayload {
   role: string;
 }
 
-export interface CreateServicePayload {
-  equipmentId: string;
-  description: string;
-  price?: number;
-  deadlineDays: number;
-  type: number;
+/** Lançamento de horas por cargo enviado à API (o backend calcula o preço-base). */
+export interface ServiceRoleHourPayload {
+  role: string;
+  hours: number;
+  hourlyRate: number;
 }
 
-export interface UpdateServicePayload {
-  description: string;
+/** Campos de preço: só Comercial/Admin enviam; o backend ignora os de outros perfis. */
+interface ServicePricingPayload {
   price?: number;
+  financialPrice?: number;
+  commercialPrice?: number;
+  commercialWeight?: number;
+  /** Substitui toda a composição; omitido mantém a atual. */
+  roleHours?: ServiceRoleHourPayload[];
+}
+
+/** Campos operacionais: Engenheiro e Admin. O backend ignora os do Comercial. */
+interface ServiceOperationalPayload {
+  /**
+   * Campos do equipamento como estão no formulário do serviço. Se algum for diferente do
+   * equipamento escolhido, o backend cria uma nova instância do equipamento para o serviço.
+   */
+  equipment?: CreateEquipmentPayload;
+  technologyId?: string | null;
+  technologyName?: string;
   deadlineDays: number;
   type: number;
+  engineerHours?: number;
+  technicianHours?: number;
 }
+
+export interface CreateServicePayload extends ServicePricingPayload, ServiceOperationalPayload {
+  equipmentId?: string | null;
+}
+
+export type UpdateServicePayload = ServicePricingPayload & Partial<ServiceOperationalPayload>;
 
 export interface CreateClientPayload {
   name: string;
@@ -321,15 +379,6 @@ export interface CreateManufacturerPayload {
 
 export type UpdateManufacturerPayload = CreateManufacturerPayload;
 
-export interface CreateCriticalAnalysisPayload {
-  title: string;
-  content: string;
-  engineerHours: number;
-  technicianHours: number;
-}
-
-export type UpdateCriticalAnalysisPayload = CreateCriticalAnalysisPayload;
-
 export interface ProposalContactSnapshotDto {
   id: string | null;
   name: string;
@@ -374,6 +423,21 @@ export interface ProposalItemServiceDto {
   commercialPriceAtTime?: number;
   commercialWeightAtTime?: number;
   roleHours: ProposalRoleHourDto[];
+  /** Snapshot do selo Anatel do serviço (Acreditado; Rastreável só em propostas antigas). */
+  classification?: number | null;
+}
+
+export interface NatelTemplateDto {
+  title: string;
+  statement: string;
+}
+
+/** Selo Anatel da proposta: presente quando há equipamento acreditado. */
+export interface NatelDto {
+  hasSeal: boolean;
+  classification: number | null;
+  label: string;
+  template: NatelTemplateDto | null;
 }
 
 export interface ProposalItemDto {
@@ -466,6 +530,7 @@ export interface ProposalDto {
   events: ProposalEventDto[];
   /** Quem está editando a revisão atual, se houver. */
   editLock?: ProposalEditLockDto | null;
+  natel?: NatelDto | null;
 }
 
 export interface ProposalEditLockDto {
@@ -660,7 +725,6 @@ export interface ProposalChangedEvent {
 export const VERSIONED_ENTITIES = {
   Equipment: "Equipment",
   Service: "Service",
-  CriticalAnalysis: "CriticalAnalysis",
   Client: "Client",
   Manufacturer: "Manufacturer",
   CertificationBody: "CertificationBody",
@@ -829,8 +893,14 @@ const unwrapCollection = <T>(payload: MaybeCollection<T>): T[] => {
 
 const normalizeEquipment = (raw: RawEquipmentDto): EquipmentDto => ({
   ...raw,
+  type: normalizeEquipmentType(raw.type),
+  isAccredited: Boolean(raw.isAccredited),
   photos: unwrapCollection(raw.photos),
-  technologies: unwrapCollection(raw.technologies),
+  technologies: unwrapCollection(raw.technologies).map((technology) => ({
+    ...technology,
+    technologyId: technology.technologyId ?? null,
+    scope: technology.scope ?? "",
+  })),
 });
 
 type RawClientDto = Omit<ClientDto, "contacts"> & { contacts?: MaybeCollection<ContactDto> };
@@ -844,6 +914,13 @@ type RawService = Omit<ServiceDto, "roleHours"> & { roleHours?: MaybeCollection<
 
 const normalizeService = (raw: RawService): ServiceDto => ({
   ...raw,
+  label: raw.label ?? "",
+  equipmentName: raw.equipmentName ?? "",
+  technologyName: raw.technologyName ?? "",
+  technologyId: raw.technologyId ?? null,
+  isAccredited: Boolean(raw.isAccredited),
+  engineerHours: Number(raw.engineerHours ?? 0),
+  technicianHours: Number(raw.technicianHours ?? 0),
   roleHours: unwrapCollection(raw.roleHours),
 });
 
@@ -1049,37 +1126,21 @@ export const updateCertificationBody = async (
 export const deleteCertificationBody = async (id: string): Promise<void> =>
   request<void>(`/api/certification-bodies/${id}`, { method: "DELETE" });
 
-export const getCriticalAnalyses = async (): Promise<CriticalAnalysisDto[]> => {
-  const payload = await request<CriticalAnalysisDto[] | { $values?: CriticalAnalysisDto[] }>(
-    "/api/criticalanalyses",
+/** Catálogo de tecnologias (dropdown). */
+export const getTechnologies = async (search?: string): Promise<TechnologyDto[]> =>
+  unwrapCollection(await request<MaybeCollection<TechnologyDto>>(`/api/equipment/technologies${buildQuery({ search })}`));
+
+/** Salva a tecnologia no catálogo (ou devolve a existente com o mesmo nome). */
+export const createTechnology = async (name: string): Promise<TechnologyDto> =>
+  request<TechnologyDto>("/api/equipment/technologies", { method: "POST", ...jsonBody({ name }) });
+
+/** Modelos já cadastrados do fabricante, para sugerir enquanto o usuário digita. */
+export const getManufacturerModels = async (manufacturerId: string, search?: string): Promise<ManufacturerModelDto[]> =>
+  unwrapCollection(
+    await request<MaybeCollection<ManufacturerModelDto>>(
+      `/api/manufacturers/${manufacturerId}/models${buildQuery({ search })}`,
+    ),
   );
-  return unwrapCollection(payload);
-};
-
-export const createCriticalAnalysis = async (
-  payload: CreateCriticalAnalysisPayload,
-): Promise<CriticalAnalysisDto> =>
-  request<CriticalAnalysisDto>("/api/criticalanalyses", {
-    method: "POST",
-    ...jsonBody(payload),
-  });
-
-export const getCriticalAnalysis = async (id: string): Promise<CriticalAnalysisDto> =>
-  request<CriticalAnalysisDto>(`/api/criticalanalyses/${id}`);
-
-export const updateCriticalAnalysis = async (
-  id: string,
-  payload: UpdateCriticalAnalysisPayload,
-): Promise<CriticalAnalysisDto> =>
-  request<CriticalAnalysisDto>(`/api/criticalanalyses/${id}`, {
-    method: "PUT",
-    ...jsonBody(payload),
-  });
-
-export const deleteCriticalAnalysis = async (id: string): Promise<void> =>
-  request<void>(`/api/criticalanalyses/${id}`, {
-    method: "DELETE",
-  });
 
 export const getAuditLogs = async (params: AuditLogFilters = {}): Promise<AuditLogDto[]> => {
   const payload = await request<AuditLogDto[] | { $values?: AuditLogDto[] }>(
@@ -1166,7 +1227,7 @@ export const promoteEquipmentPhoto = async (
     { method: "PATCH" },
   );
 
-export const getServices = async (params: { equipmentId?: string } = {}) => {
+export const getServices = async (params: { equipmentId?: string; technologyId?: string } = {}) => {
   const payload = await request<MaybeCollection<RawService>>(
     `/api/services${buildQuery(params)}`,
   );
@@ -1185,6 +1246,10 @@ export const createService = async (
       ...jsonBody(payload),
     }),
   );
+
+/** Pré-visualiza o selo Anatel dos serviços escolhidos (vem do equipamento acreditado). */
+export const getNatelPreview = async (serviceIds: string[]): Promise<NatelDto> =>
+  request<NatelDto>(`/api/services/natel-preview${buildQuery({ serviceIds })}`);
 
 export const updateService = async (
   id: string,
@@ -1526,6 +1591,8 @@ export interface ProposalListItemDto {
   expectedDeliveryAt: string | null;
   /** Dias desde a emissão (até a decisão, se decidida). */
   ageDays: number;
+  natelClassification?: number | null;
+  hasNatelSeal?: boolean;
   laboratoryName?: string;
   certificationBodyName?: string;
   deliverables?: number[];
@@ -1713,8 +1780,9 @@ export interface EngineeringTechnologyDto {
 export interface EngineeringCatalogDto {
   activeEquipments: number;
   inactiveEquipments: number;
-  criticalAnalyses: number;
-  analysesWithoutHours: { id: string; name: string }[];
+  services: number;
+  /** Serviços sem horas de engenheiro e de técnico. */
+  servicesWithoutHours: { id: string; name: string }[];
   equipmentsWithoutServices: { id: string; name: string }[];
 }
 
@@ -1834,12 +1902,11 @@ export const getEngineeringDashboard = async (
     technologies: unwrapCollection(payload.technologies),
     catalog: {
       ...payload.catalog,
-      analysesWithoutHours: unwrapCollection(payload.catalog?.analysesWithoutHours),
+      servicesWithoutHours: unwrapCollection(payload.catalog?.servicesWithoutHours),
       equipmentsWithoutServices: unwrapCollection(payload.catalog?.equipmentsWithoutServices),
     },
   };
 };
-
 
 // ---- Documento da proposta ("Gerar proposta") e modelo de texto ------------------
 
@@ -2115,3 +2182,96 @@ export const removeProposalDocumentInmetroSeal = async (version: number | null):
   request<ProposalDocumentSettingsDto>(`/api/proposal-document-settings/inmetro-seal${buildQuery({ version })}`, {
     method: "DELETE",
   });
+
+// --- Relatório por cliente e analytics --------------------------------------
+// Campos de valor chegam nulos/ausentes para o Engenheiro (o backend omite).
+
+export interface ClientReportDto {
+  clientId: string;
+  clientName: string;
+  cnpj: string;
+  totalSpent?: number | null;
+  averageTimeDays: number;
+  totalProposals: number;
+  sentProposals: number;
+  approvedProposals: number;
+  rejectedProposals: number;
+  approvalRate: number;
+  lastProposalAt?: string | null;
+}
+
+export interface AnalyticsRange {
+  from?: string;
+  to?: string;
+}
+
+export type AnalyticsPeriod = "day" | "week" | "month";
+
+export interface AnalyticsStatusItemDto {
+  status: number;
+  label: string;
+  count: number;
+  totalValue?: number | null;
+}
+
+export interface AnalyticsRevenuePeriodDto {
+  periodStart: string;
+  label: string;
+  approvedCount: number;
+  revenue?: number | null;
+}
+
+export interface AnalyticsTopClientDto {
+  clientId: string;
+  clientName: string;
+  proposalCount: number;
+  approvedCount: number;
+  approvedRevenue?: number | null;
+}
+
+export interface AnalyticsTopServiceDto {
+  serviceId: string;
+  description: string;
+  type: number;
+  proposalCount: number;
+  quantity: number;
+  approvedCount: number;
+  totalValue?: number | null;
+  approvedValue?: number | null;
+}
+
+export interface AnalyticsDealTimeDto {
+  approvedCount: number;
+  averageDays?: number | null;
+  medianDays?: number | null;
+  minDays?: number | null;
+  maxDays?: number | null;
+}
+
+export const getClientReport = async (range: AnalyticsRange & { clientId?: string } = {}) =>
+  unwrapCollection(await request<MaybeCollection<ClientReportDto>>(`/api/reports/clients${buildQuery(range)}`));
+
+export const getProposalsByStatus = async (range: AnalyticsRange = {}) =>
+  unwrapCollection(
+    await request<MaybeCollection<AnalyticsStatusItemDto>>(`/api/analytics/proposals-by-status${buildQuery(range)}`),
+  );
+
+export const getRevenueByPeriod = async (period: AnalyticsPeriod, range: AnalyticsRange = {}) =>
+  unwrapCollection(
+    await request<MaybeCollection<AnalyticsRevenuePeriodDto>>(
+      `/api/analytics/revenue-by-period${buildQuery({ period, ...range })}`,
+    ),
+  );
+
+export const getTopClients = async (range: AnalyticsRange = {}, limit = 10) =>
+  unwrapCollection(
+    await request<MaybeCollection<AnalyticsTopClientDto>>(`/api/analytics/top-clients${buildQuery({ limit, ...range })}`),
+  );
+
+export const getTopServices = async (range: AnalyticsRange = {}, limit = 10) =>
+  unwrapCollection(
+    await request<MaybeCollection<AnalyticsTopServiceDto>>(`/api/analytics/top-services${buildQuery({ limit, ...range })}`),
+  );
+
+export const getAverageDealTime = async (range: AnalyticsRange = {}) =>
+  request<AnalyticsDealTimeDto>(`/api/analytics/average-deal-time${buildQuery(range)}`);

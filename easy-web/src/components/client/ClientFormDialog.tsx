@@ -10,6 +10,7 @@ import {
 import AuditHistoryLink from "@/components/AuditHistoryLink";
 import { useCanSeePrices } from "@/hooks/use-can-see-prices";
 import VersionHistoryDialog from "@/components/VersionHistoryDialog";
+import { cnpjDigits, isValidCnpj, isValidEmail, maskCnpj } from "@/lib/validation";
 import {
   AUDIT_ENTITIES,
   ClientDto,
@@ -145,6 +146,19 @@ const ClientFormBody = ({
       setErrorMessage("Informe razão social, CNPJ e pelo menos um contato com nome.");
       return;
     }
+    if (!isValidCnpj(form.cnpj)) {
+      setErrorMessage("CNPJ inválido. Confira os 14 dígitos.");
+      return;
+    }
+    if (form.email.trim() && !isValidEmail(form.email)) {
+      setErrorMessage("E-mail da empresa inválido.");
+      return;
+    }
+    const badContact = validContacts.find((contact) => !isValidEmail(contact.email));
+    if (badContact) {
+      setErrorMessage(`Informe um e-mail válido para o contato "${badContact.name.trim()}".`);
+      return;
+    }
     if (form.state.trim() && form.state.trim().length !== 2) {
       setErrorMessage("A UF deve ter 2 letras.");
       return;
@@ -221,7 +235,14 @@ const ClientFormBody = ({
               <input value={form.tradeName} onChange={set("tradeName")} className={inputClass} />
             </Field>
             <Field label="CNPJ" required>
-              <input value={form.cnpj} onChange={set("cnpj")} placeholder="00.000.000/0000-00" className={inputClass} />
+              <input
+                value={form.cnpj}
+                onChange={(event) => setForm((current) => ({ ...current, cnpj: maskCnpj(event.target.value) }))}
+                placeholder="00.000.000/0000-00"
+                inputMode="numeric"
+                aria-invalid={form.cnpj.length > 0 && cnpjDigits(form.cnpj).length === 14 && !isValidCnpj(form.cnpj)}
+                className={inputClass}
+              />
             </Field>
             <Field label="Segmento">
               <input value={form.segment} onChange={set("segment")} className={inputClass} />

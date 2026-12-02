@@ -54,6 +54,7 @@ import { LIST_FIELDS } from "@/lib/proposal-filters";
 import { LIVE_REFETCH_INTERVAL, queryKeys } from "@/lib/query-keys";
 import { canManagePricing } from "@/lib/roles";
 import { cn } from "@/lib/utils";
+import NatelBadge from "@/components/proposal/NatelBadge";
 
 /** Keys that start descending on first click (biggest / newest first). */
 const DESC_FIRST: ProposalSortKey[] = ["createdAt", "value", "quantity"];
@@ -393,6 +394,9 @@ const PropostaList = () => {
                         >
                           {item.displayCode || item.code}
                         </Link>
+                        {item.hasNatelSeal && (
+                          <NatelBadge classification={item.natelClassification} compact className="ml-2 font-sans" />
+                        )}
                         {!item.isCurrentRevision && (
                           <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 font-sans text-[10px] font-semibold text-slate-600">
                             Substituída
