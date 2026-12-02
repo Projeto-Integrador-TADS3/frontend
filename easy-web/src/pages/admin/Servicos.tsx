@@ -487,6 +487,7 @@ const Servicos = () => {
                             <span className="shrink-0 text-xs text-muted-foreground">
                               {getEquipmentTypeLabel(equipment.type)}
                               {equipment.isAccredited ? " · Acreditado" : ""}
+                              {equipment.sourceEquipmentId ? " · Instância" : ""}
                             </span>
                           </button>
                         </li>
@@ -662,7 +663,6 @@ const Servicos = () => {
                   if (patch.roleHours) setRoleHoursDirty(true);
                   setForm((current) => ({ ...current, ...patch }));
                 }}
-                savedBasePrice={editingService?.basePrice}
                 knownRoles={knownRoles}
               />
             )}
@@ -794,7 +794,7 @@ const Servicos = () => {
                     )}
                     {canSeePrices && (
                       <td className="px-6 py-4 text-muted-foreground">
-                        {money(service.basePrice) ?? ""}
+                        {(service.roleHours ?? []).length > 0 ? money(service.basePrice) ?? "" : "—"}
                       </td>
                     )}
                     <td className="px-6 py-4 text-muted-foreground">

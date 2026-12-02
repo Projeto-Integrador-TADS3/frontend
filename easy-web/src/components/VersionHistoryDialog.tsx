@@ -22,6 +22,21 @@ import { queryKeys } from "@/lib/query-keys";
 const MONEY_KEY = /(price|rate|revenue|total|weight)/i;
 const HIDDEN_KEYS = new Set(["id", "$id", "$type"]);
 
+/**
+ * Chaves técnicas (IDs) não aparecem na lista de campos: o nome vem em outro campo da versão.
+ * Na comparação, a troca de ID é mostrada com o nome legível abaixo.
+ */
+const isIdKey = (key: string) => /[a-z]Id$/.test(key);
+const ID_CHANGE_LABELS: Record<string, string> = {
+  equipmentId: "Equipamento",
+  technologyId: "Tecnologia",
+  manufacturerId: "Fabricante",
+  manufacturerModelId: "Modelo",
+  sourceEquipmentId: "Equipamento de origem",
+  laboratoryId: "Laboratório",
+  certificationBodyId: "Organismo",
+};
+
 const FIELD_LABELS: Record<string, string> = {
   name: "Nome",
   tradeName: "Nome fantasia",
@@ -31,15 +46,16 @@ const FIELD_LABELS: Record<string, string> = {
   model: "Modelo",
   requirement: "Requisito (legado)",
   scope: "Escopo",
-  manufacturerId: "Fabricante (ID)",
+
   manufacturerName: "Fabricante",
-  manufacturerModelId: "Modelo (ID)",
+
   criticalAnalysisId: "Análise crítica (legado)",
   isAccredited: "Acreditado",
-  sourceEquipmentId: "Equipamento de origem (ID)",
-  technologyId: "Tecnologia (ID)",
+
   technologyName: "Tecnologia",
   equipmentName: "Equipamento",
+  equipmentModel: "Modelo do equipamento",
+  isInstance: "Instância criada no serviço",
   label: "Identificação",
   price: "Preço",
   financialPrice: "Preço financeiro",
@@ -57,7 +73,7 @@ const FIELD_LABELS: Record<string, string> = {
   technicianHours: "Horas do técnico",
   deadlineDays: "Prazo (dias)",
   type: "Tipo",
-  equipmentId: "Equipamento (ID)",
+
   cnpj: "CNPJ",
   stateRegistration: "Inscrição estadual",
   municipalRegistration: "Inscrição municipal",
@@ -79,7 +95,7 @@ const FIELD_LABELS: Record<string, string> = {
   updatedAt: "Atualizado em",
 };
 
-const labelFor = (key: string) => FIELD_LABELS[key] ?? key;
+const labelFor = (key: string) => ID_CHANGE_LABELS[key] ?? FIELD_LABELS[key] ?? key;
 
 /** Campos que mudam em toda versão e não interessam na comparação. */
 const IGNORED_IN_DIFF = new Set(["version", "updatedAt", "createdAt"]);
@@ -91,7 +107,8 @@ export const changedFields = (
 ): Set<string> => {
   const changed = new Set<string>();
   if (!current || !previous) return changed;
-  const keys = new Set([...Object.keys(current), ...Object.keys(previous)]);
+  // Só campos presentes nas duas versões: um campo novo no cadastro não é uma alteração.
+  const keys = Object.keys(current).filter((key) => key in previous);
   keys.forEach((key) => {
     if (HIDDEN_KEYS.has(key) || IGNORED_IN_DIFF.has(key)) return;
     if (JSON.stringify(unwrap(current[key]) ?? null) !== JSON.stringify(unwrap(previous[key]) ?? null)) {
@@ -186,9 +203,12 @@ const SnapshotFields = ({
   /** Campos destacados por terem mudado desde a versão anterior. */
   changed?: Set<string>;
 }) => {
-  const entries = Object.entries(snapshot).filter(
-    ([key]) => !HIDDEN_KEYS.has(key) && (canSeePrices || !MONEY_KEY.test(key)),
-  );
+  const entries = Object.entries(snapshot)
+    .map(([key, value]): [string, unknown] =>
+      // A origem vira um "sim/não": o ID do equipamento original não diz nada a quem lê.
+      key === "sourceEquipmentId" ? ["isInstance", Boolean(value)] : [key, value],
+    )
+    .filter(([key]) => !HIDDEN_KEYS.has(key) && !isIdKey(key) && (canSeePrices || !MONEY_KEY.test(key)));
 
   if (entries.length === 0) {
     return <span className="text-xs text-muted-foreground">Sem dados</span>;
@@ -231,7 +251,11 @@ const VersionRow = ({
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const changed = changedFields(version.snapshot, previous?.snapshot);
-  const visibleChanged = [...changed].filter((key) => canSeePrices || !MONEY_KEY.test(key));
+  const visibleChanged = Array.from(
+    new Set([...changed].filter((key) => canSeePrices || !MONEY_KEY.test(key)).map(labelFor)),
+  );
+  // Destaque na lista: a origem aparece como "isInstance".
+  if (changed.has("sourceEquipmentId")) changed.add("isInstance");
 
   return (
     <li className="rounded-lg border border-border bg-card">
@@ -254,8 +278,12 @@ const VersionRow = ({
                 <>
                   {" · "}
                   {visibleChanged.length > 0
-                    ? `Mudou: ${visibleChanged.map(labelFor).join(", ")}`
-                    : "Sem mudança visível"}
+                    ? `Mudou: ${visibleChanged.join(", ")}`
+                    : changed.size > 0
+                      ? "Mudaram só valores, que o seu perfil não vê"
+                      : canSeePrices
+                        ? "Sem mudança nos campos"
+                        : "Sem mudança nos campos que o seu perfil vê (valores ficam ocultos)"}
                 </>
               )}
             </p>

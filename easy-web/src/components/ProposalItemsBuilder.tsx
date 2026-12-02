@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Check, Plus, Trash2 } from "lucide-react";
 import { useCanSeePrices } from "@/hooks/use-can-see-prices";
-import { EquipmentDto, getServiceTypeLabel, ServiceDto } from "@/lib/catalog";
+import { EquipmentDto, getEquipmentTypeLabel, getServiceTypeLabel, ServiceDto } from "@/lib/catalog";
 import FormCombobox from "@/components/FormCombobox";
 import NatelBadge from "@/components/proposal/NatelBadge";
 import NatelPreviewPanel from "@/components/proposal/NatelPreviewPanel";
@@ -32,6 +32,39 @@ const isUnpricedExternal = (service: { type?: number | string; price?: number | 
 
 const fieldClass =
   "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none transition-colors focus:border-foreground disabled:cursor-not-allowed disabled:opacity-60";
+
+/**
+ * Opções do seletor de equipamento. Instâncias criadas no serviço podem repetir o nome do
+ * original, então nomes repetidos levam o modelo no rótulo e a descrição diz o tipo e a origem.
+ */
+const equipmentOptions = (equipments: EquipmentDto[], selectedId: string) => {
+  const visible = equipments.filter((option) => option.isActive || option.id === selectedId);
+  const nameCount = new Map<string, number>();
+  visible.forEach((option) => {
+    const key = option.name.trim().toLowerCase();
+    nameCount.set(key, (nameCount.get(key) ?? 0) + 1);
+  });
+  return visible.map((option) => {
+    const repeated = (nameCount.get(option.name.trim().toLowerCase()) ?? 0) > 1;
+    const source = option.sourceEquipmentId
+      ? equipments.find((candidate) => candidate.id === option.sourceEquipmentId)
+      : undefined;
+    return {
+      value: option.id,
+      label: `${option.name}${repeated && option.model ? ` (${option.model})` : ""}${!option.isActive ? " (inativo)" : ""}`,
+      description: [
+        option.model,
+        option.manufacturerName,
+        getEquipmentTypeLabel(option.type),
+        option.isAccredited ? "Acreditado" : "",
+        option.sourceEquipmentId ? `instância de ${source ? `${source.name} ${source.model}`.trim() : "outro equipamento"}` : "",
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      keywords: [option.model, option.manufacturerName ?? ""],
+    };
+  });
+};
 
 const ProposalItemsBuilder = ({
   items,
@@ -160,13 +193,7 @@ const ProposalItemsBuilder = ({
                   placeholder="Selecione um equipamento"
                   searchPlaceholder="Buscar por nome, modelo ou fabricante..."
                   emptyText="Nenhum equipamento encontrado."
-                  options={equipments
-                    .filter((option) => option.isActive || option.id === item.equipmentId)
-                    .map((option) => ({
-                      value: option.id,
-                      label: `${option.name}${!option.isActive ? " (inativo)" : ""}`,
-                      description: [option.model, option.manufacturerName].filter(Boolean).join(" · "),
-                    }))}
+                  options={equipmentOptions(equipments, item.equipmentId)}
                 />
               </div>
 

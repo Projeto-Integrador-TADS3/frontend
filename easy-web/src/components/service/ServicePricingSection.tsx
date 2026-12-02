@@ -29,8 +29,6 @@ export interface ServicePricingForm {
 interface ServicePricingSectionProps {
   value: ServicePricingForm;
   onChange: (patch: Partial<ServicePricingForm>) => void;
-  /** Preço-base salvo no backend, mostrado enquanto não há lançamentos (serviços antigos). */
-  savedBasePrice?: number;
   /** Cargos já usados em outros serviços, para sugerir no campo. */
   knownRoles?: string[];
 }
@@ -47,7 +45,7 @@ const toNumbers = (rows: RoleHourFormRow[]) =>
  * Horas por cargo e preço composto (financeiro × comercial). Só deve ser
  * renderizado para Comercial/Admin: o Engenheiro nunca vê esta seção.
  */
-const ServicePricingSection = ({ value, onChange, savedBasePrice, knownRoles = [] }: ServicePricingSectionProps) => {
+const ServicePricingSection = ({ value, onChange, knownRoles = [] }: ServicePricingSectionProps) => {
   const [draft, setDraft] = useState<RoleHourFormRow | null>(null);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [draftError, setDraftError] = useState("");
@@ -56,8 +54,9 @@ const ServicePricingSection = ({ value, onChange, savedBasePrice, knownRoles = [
   const financialValid = isNonNegativeAmount(value.financialPrice);
   const commercialValid = isNonNegativeAmount(value.commercialPrice);
   const finalPrice = computeFinalPrice(Number(value.financialPrice), Number(value.commercialPrice), weight);
-  const basePrice =
-    value.roleHours.length > 0 ? computeBasePrice(toNumbers(value.roleHours)) : savedBasePrice ?? 0;
+  const hasRoleHours = value.roleHours.length > 0;
+  // Sem horas por cargo não há preço-base: o valor salvo em serviços antigos era só uma cópia do preço.
+  const basePrice = hasRoleHours ? computeBasePrice(toNumbers(value.roleHours)) : null;
   const totalHours = computeTotalHours(toNumbers(value.roleHours));
   const roleOptions = Array.from(new Set([...ROLE_SUGGESTIONS, ...knownRoles].filter(Boolean)));
 
@@ -237,9 +236,9 @@ const ServicePricingSection = ({ value, onChange, savedBasePrice, knownRoles = [
 
         <div className="mt-3 flex items-center justify-between rounded-md bg-muted/40 px-3 py-2 text-sm">
           <span className="text-muted-foreground">
-            Preço base por horas{value.roleHours.length > 0 ? ` · ${formatHours(totalHours)}` : ""}
+            Preço base por horas{hasRoleHours ? ` · ${formatHours(totalHours)}` : " · lance as horas por cargo para calcular"}
           </span>
-          <span className="font-semibold tabular-nums">{formatCurrency(basePrice)}</span>
+          <span className="font-semibold tabular-nums">{basePrice === null ? "—" : formatCurrency(basePrice)}</span>
         </div>
       </section>
 
