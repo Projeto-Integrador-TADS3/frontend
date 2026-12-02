@@ -91,7 +91,3 @@ export const prepareLogo = (file: File) =>
 /** Selo Anatel: até 400×400. */
 export const prepareSeal = (file: File) =>
   prepareImage(file, { maxWidth: SEAL_MAX_WIDTH, maxHeight: SEAL_MAX_HEIGHT, baseName: "selo", subject: "O selo" });
-
-/** Selo Inmetro: mesma caixa do selo Anatel (400×400). */
-export const prepareInmetroSeal = (file: File) =>
-  prepareImage(file, { maxWidth: SEAL_MAX_WIDTH, maxHeight: SEAL_MAX_HEIGHT, baseName: "selo-inmetro", subject: "O selo do Inmetro" });

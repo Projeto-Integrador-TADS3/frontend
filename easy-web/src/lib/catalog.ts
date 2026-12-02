@@ -669,13 +669,12 @@ export interface SaveCertificationBodyPayload {
 export const PROPOSAL_LANGUAGE = { Portugues: 1, Ingles: 2 } as const;
 export const PROPOSAL_LANGUAGE_LABELS: Record<number, string> = { 1: "Português", 2: "Inglês" };
 
-export const DELIVERABLE_TYPE = { CertificadoCalibracao: 1, CertificadoEnsaio: 2, SeloAnatel: 3, CertificadoAnatel: 4, SeloInmetro: 5 } as const;
+export const DELIVERABLE_TYPE = { CertificadoCalibracao: 1, CertificadoEnsaio: 2, SeloAnatel: 3, CertificadoAnatel: 4 } as const;
 export const DELIVERABLE_LABELS: Record<number, string> = {
   1: "Certificado de calibração",
   2: "Certificado de ensaio",
   3: "Selo Anatel",
   4: "Certificado Anatel",
-  5: "Selo Inmetro",
 };
 
 /** O que cada entregável significa, mostrado na proposta para quem monta e para quem lê (sem jargão). */
@@ -684,14 +683,12 @@ export const DELIVERABLE_HINTS: Record<number, string> = {
   2: "Relatório do laboratório com os resultados dos ensaios realizados.",
   3: "Selo da Anatel, que o produto homologado exibe junto do número de homologação.",
   4: "Certificado de homologação da Anatel, emitido ao fim do processo.",
-  5: "Selo de identificação da conformidade do Inmetro, aplicado ao produto aprovado.",
 };
 export const DELIVERABLE_SHORT_LABELS: Record<number, string> = {
   1: "Calibração",
   2: "Ensaio",
   3: "Selo Anatel",
   4: "Cert. Anatel",
-  5: "Selo Inmetro",
 };
 
 export const DISCOUNT_TYPE = { Percentual: 1, Valor: 2 } as const;
@@ -1956,11 +1953,7 @@ export interface ProposalDocumentTemplateDto extends DocumentCompanyFields {
   sealSha256: string;
   /** Imagem do selo (data URL), preenchida pela API só quando a proposta inclui o Selo Anatel e o modelo tem imagem. */
   sealDataUrl: string;
-  /** Hash da imagem do selo Inmetro congelado na proposta (vazio em documentos congelados antes do selo Inmetro existir). */
-  inmetroSealSha256: string;
-  /** Imagem do selo Inmetro (data URL), preenchida pela API só quando a proposta inclui o Selo Inmetro e o modelo tem imagem. */
-  inmetroSealDataUrl: string;
-  /** Mostra só a imagem dos selos (Anatel e Inmetro): sem o texto do selo e sem o aviso da homologação Anatel. Só vale com imagem de selo. */
+  /** Mostra só a imagem do selo Anatel: sem o texto do selo e sem o aviso da homologação. Só vale com imagem do selo. */
   sealImageOnly: boolean;
   texts: DocumentTextSetDto;
   signatories: DocumentSignatoryDto[];
@@ -2019,9 +2012,7 @@ export interface ProposalDocumentSettingsDto extends DocumentCompanyFields {
   logoDataUrl: string;
   /** Imagem do selo Anatel (data URL), ou vazio. */
   sealDataUrl: string;
-  /** Imagem do selo Inmetro (data URL), ou vazio. */
-  inmetroSealDataUrl: string;
-  /** Mostra só a imagem dos selos (vale para o Anatel e o Inmetro). A API recusa (400) quando nenhum dos dois tem imagem. */
+  /** Mostra só a imagem do selo Anatel. A API recusa (400) quando a imagem não foi enviada. */
   sealImageOnly: boolean;
   isConfigured: boolean;
   isSaved: boolean;
@@ -2046,7 +2037,6 @@ export interface ProposalDocumentVersionSnapshot extends DocumentCompanyFields {
   signatories: DocumentSignatoryDto[];
   logoSha256: string;
   sealSha256?: string;
-  inmetroSealSha256?: string;
   sealImageOnly?: boolean;
 }
 
@@ -2161,25 +2151,6 @@ export const uploadProposalDocumentSeal = async (
 /** Remove a imagem do selo Anatel; a API desliga "mostrar só a imagem" se não sobrar imagem de selo. */
 export const removeProposalDocumentSeal = async (version: number | null): Promise<ProposalDocumentSettingsDto> =>
   request<ProposalDocumentSettingsDto>(`/api/proposal-document-settings/seal${buildQuery({ version })}`, {
-    method: "DELETE",
-  });
-
-export const uploadProposalDocumentInmetroSeal = async (
-  file: Blob,
-  fileName: string,
-  version: number | null,
-): Promise<ProposalDocumentSettingsDto> => {
-  const formData = new FormData();
-  formData.append("file", file, fileName);
-  return request<ProposalDocumentSettingsDto>(
-    `/api/proposal-document-settings/inmetro-seal${buildQuery({ version })}`,
-    { method: "PUT", body: formData },
-  );
-};
-
-/** Remove a imagem do selo Inmetro; a API desliga "mostrar só a imagem" se não sobrar imagem de selo. */
-export const removeProposalDocumentInmetroSeal = async (version: number | null): Promise<ProposalDocumentSettingsDto> =>
-  request<ProposalDocumentSettingsDto>(`/api/proposal-document-settings/inmetro-seal${buildQuery({ version })}`, {
     method: "DELETE",
   });
 

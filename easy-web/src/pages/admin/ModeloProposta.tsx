@@ -19,17 +19,15 @@ import {
   formatDateTime,
   getProposalDocumentSettings,
   getUsers,
-  removeProposalDocumentInmetroSeal,
   removeProposalDocumentLogo,
   removeProposalDocumentSeal,
   restoreProposalDocumentSettings,
   saveProposalDocumentSettings,
-  uploadProposalDocumentInmetroSeal,
   uploadProposalDocumentLogo,
   uploadProposalDocumentSeal,
 } from "@/lib/catalog";
 import { CLAUSE_TEXT_LIMIT, CLAUSE_TITLE_LIMIT, TEXT_LIMIT } from "@/lib/document-limits";
-import { prepareInmetroSeal, prepareLogo, prepareSeal } from "@/lib/logo-image";
+import { prepareLogo, prepareSeal } from "@/lib/logo-image";
 import { findUnknownTokens, TOKEN_HELP } from "@/lib/proposal-document";
 import { buildSampleDocument } from "@/lib/proposal-document-sample";
 import { queryKeys } from "@/lib/query-keys";
@@ -43,7 +41,7 @@ const secondaryButton =
 
 type Lang = "pt" | "en";
 type TextField = "intro" | "anatelNotice" | "closing";
-type SealKind = "anatel" | "inmetro";
+type SealKind = "anatel";
 
 const toPayload = (settings: ProposalDocumentSettingsDto): SaveProposalDocumentSettingsPayload => ({
   legalName: settings.legalName,
@@ -89,7 +87,6 @@ const ModeloProposta = () => {
   const [form, setForm] = useState<SaveProposalDocumentSettingsPayload | null>(null);
   const [lang, setLang] = useState<Lang>("pt");
   const [previewAnatel, setPreviewAnatel] = useState(true);
-  const [previewInmetro, setPreviewInmetro] = useState(true);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -165,30 +162,25 @@ const ModeloProposta = () => {
     onError: onFailure("Não foi possível atualizar a logo."),
   });
 
-  // Os selos (Anatel e Inmetro) também são enviados na hora. "Só a imagem" é uma opção só para os dois: remover a
-  // última imagem de selo a desliga na API, então o formulário acompanha.
+  // O selo Anatel é enviado na hora, sem esperar o botão salvar.
   const sealMutation = useMutation({
     mutationFn: async (action: { kind: SealKind; file?: File }) => {
       const version = settings?.isSaved ? settings.version : null;
-      const inmetro = action.kind === "inmetro";
-      if (!action.file) return inmetro ? removeProposalDocumentInmetroSeal(version) : removeProposalDocumentSeal(version);
-      const prepared = await (inmetro ? prepareInmetroSeal(action.file) : prepareSeal(action.file));
-      return inmetro
-        ? uploadProposalDocumentInmetroSeal(prepared.blob, prepared.fileName, version)
-        : uploadProposalDocumentSeal(prepared.blob, prepared.fileName, version);
+      if (!action.file) return removeProposalDocumentSeal(version);
+      const prepared = await prepareSeal(action.file);
+      return uploadProposalDocumentSeal(prepared.blob, prepared.fileName, version);
     },
     onMutate: clearFeedback,
     onSuccess: (saved, action) => {
       queryClient.setQueryData(queryKeys.proposalDocumentSettings, saved);
       queryClient.invalidateQueries({ queryKey: queryKeys.proposalDocumentRoot });
-      const stillHasImage = !!saved.sealDataUrl || !!saved.inmetroSealDataUrl;
+      const stillHasImage = !!saved.sealDataUrl;
       setForm((current) =>
         current
           ? { ...current, version: saved.version, sealImageOnly: current.sealImageOnly && (!!action.file || stillHasImage) }
           : toPayload(saved),
       );
-      const name = action.kind === "inmetro" ? "Selo Inmetro" : "Selo Anatel";
-      setMessage(action.file ? `${name} atualizado.` : `${name} removido.`);
+      setMessage(action.file ? "Selo Anatel atualizado." : "Selo Anatel removido.");
     },
     onError: onFailure("Não foi possível atualizar o selo."),
   });
@@ -222,7 +214,7 @@ const ModeloProposta = () => {
     return list;
   }, [form, allowed]);
 
-  const hasSealImage = !!settings?.sealDataUrl || !!settings?.inmetroSealDataUrl;
+  const hasSealImage = !!settings?.sealDataUrl;
   const missingCompany = !!form && (!form.legalName.trim() || !form.cnpj.trim());
 
   const sample = useMemo(
@@ -233,15 +225,14 @@ const ModeloProposta = () => {
               ...form,
               logoDataUrl: settings.logoDataUrl,
               sealDataUrl: settings.sealDataUrl,
-              inmetroSealDataUrl: settings.inmetroSealDataUrl,
               sealImageOnly: form.sealImageOnly,
               texts: form.texts[lang],
               signatories: form.signatories.filter((s) => s.name.trim()),
             },
-            { language: lang === "en" ? 2 : 1, withAnatel: previewAnatel, withInmetro: previewInmetro },
+            { language: lang === "en" ? 2 : 1, withAnatel: previewAnatel },
           )
         : null,
-    [form, settings, lang, previewAnatel, previewInmetro],
+    [form, settings, lang, previewAnatel],
   );
 
   const patch = (changes: Partial<SaveProposalDocumentSettingsPayload>) =>
@@ -295,7 +286,7 @@ const ModeloProposta = () => {
         <div>
           <h1 className="font-heading text-2xl font-bold tracking-tight">Modelo da proposta</h1>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            Dados da empresa, logo, selos Anatel e Inmetro, textos-base, cláusulas e responsáveis técnicos que saem no documento (PDF) da proposta.
+            Dados da empresa, logo, selo Anatel, textos-base, cláusulas e responsáveis técnicos que saem no documento (PDF) da proposta.
             Cada proposta guarda uma cópia do modelo na primeira vez que o documento é gerado ou o link é enviado ao cliente,
             então alterar o modelo não muda propostas já enviadas. O comercial pode ajustar as cláusulas de cada proposta
             sem mexer aqui.
@@ -391,23 +382,6 @@ const ModeloProposta = () => {
                   help="A imagem aparece ao lado de “Selo Anatel”, na lista de entregáveis, só nas propostas que incluem o Selo Anatel. Ela é guardada junto com o texto congelado de cada proposta e não entra no histórico de versões."
                 />
 
-                <LogoField
-                  logoDataUrl={settings.inmetroSealDataUrl}
-                  busy={busy}
-                  uploading={sealUploading("inmetro")}
-                  onUpload={(file) => sealMutation.mutate({ kind: "inmetro", file })}
-                  onRemove={() => sealMutation.mutate({ kind: "inmetro" })}
-                  title="Selo Inmetro"
-                  hint="PNG ou JPG · ajustado automaticamente"
-                  uploadLabel="Enviar selo"
-                  removeLabel="Remover selo"
-                  confirmRemove="Remover a imagem do selo Inmetro do documento?"
-                  emptyLabel="Sem selo"
-                  alt="Selo Inmetro"
-                  testId="inmetro-seal"
-                  help="A imagem aparece ao lado de “Selo Inmetro”, na lista de entregáveis, só nas propostas que incluem o Selo Inmetro. Ela é guardada junto com o texto congelado de cada proposta e não entra no histórico de versões."
-                />
-
                 <label className="flex items-start gap-2 rounded-lg border border-border px-4 py-3 text-xs">
                   <input
                     type="checkbox"
@@ -418,8 +392,8 @@ const ModeloProposta = () => {
                     onChange={(event) => patch({ sealImageOnly: event.target.checked })}
                   />
                   <span className={hasSealImage ? "" : "text-muted-foreground"}>
-                    Mostrar só a imagem dos selos (sem o texto do selo e o aviso da homologação Anatel)
-                    {!hasSealImage && <span className="block text-[11px]">Envie a imagem de ao menos um selo para usar esta opção.</span>}
+                    Mostrar só a imagem do selo (sem o texto e o aviso da homologação Anatel)
+                    {!hasSealImage && <span className="block text-[11px]">Envie a imagem do selo Anatel para usar esta opção.</span>}
                   </span>
                 </label>
 
@@ -547,10 +521,6 @@ const ModeloProposta = () => {
                 <label className="flex items-center gap-2 text-xs text-muted-foreground">
                   <Switch checked={previewAnatel} onCheckedChange={setPreviewAnatel} />
                   Com Selo e Certificado Anatel
-                </label>
-                <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <Switch checked={previewInmetro} onCheckedChange={setPreviewInmetro} />
-                  Com Selo Inmetro
                 </label>
               </div>
             </div>

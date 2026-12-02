@@ -4,7 +4,7 @@ import type { DocumentClauseDto, DocumentTextSetDto, ProposalDocumentVersionSnap
 export type ModelSnapshot = Pick<
   ProposalDocumentVersionSnapshot,
   | "legalName" | "tradeName" | "cnpj" | "stateRegistration" | "address" | "phone" | "email" | "website"
-  | "accreditation" | "validityDays" | "texts" | "signatories" | "logoSha256" | "sealSha256" | "inmetroSealSha256" | "sealImageOnly"
+  | "accreditation" | "validityDays" | "texts" | "signatories" | "logoSha256" | "sealSha256" | "sealImageOnly"
 >;
 
 const COMPANY_FIELDS: [keyof ModelSnapshot, string][] = [
@@ -52,17 +52,6 @@ export const summarizeModelChange = (previous: ModelSnapshot | null, next: Model
           : "Imagem do selo Anatel trocada",
     );
   }
-  const inmetroBefore = previous.inmetroSealSha256 ?? "";
-  const inmetroAfter = next.inmetroSealSha256 ?? "";
-  if (inmetroBefore !== inmetroAfter) {
-    lines.push(
-      !inmetroAfter
-        ? "Imagem do selo Inmetro removida"
-        : !inmetroBefore
-          ? "Imagem do selo Inmetro adicionada"
-          : "Imagem do selo Inmetro trocada",
-    );
-  }
   if (!!previous.sealImageOnly !== !!next.sealImageOnly) {
     lines.push(next.sealImageOnly ? "Modo do selo alterado: só a imagem" : "Modo do selo alterado: imagem e texto");
   }
@@ -96,4 +85,3 @@ export const summarizeModelChange = (previous: ModelSnapshot | null, next: Model
 
   return lines.length > 0 ? lines : ["Salvo sem mudanças de conteúdo"];
 };
-

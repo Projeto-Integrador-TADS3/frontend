@@ -31,7 +31,7 @@ interface LogoFieldProps {
 }
 
 /**
- * Imagem do modelo da proposta (logo da empresa, selo Anatel ou selo Inmetro): prévia, envio e remoção. O envio é na hora,
+ * Imagem do modelo da proposta (logo da empresa ou selo Anatel): prévia, envio e remoção. O envio é na hora,
  * sem esperar o botão de salvar. Sem props de texto, mostra a logo.
  */
 const LogoField = ({

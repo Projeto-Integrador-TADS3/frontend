@@ -280,10 +280,9 @@ const ProposalDocument = ({ doc }: ProposalDocumentProps) => {
           <div>
             {deliverables.included.map((deliverable) => {
               const label = L.deliverable[deliverable] ?? String(deliverable);
-              const isInmetro = deliverable === DELIVERABLE_TYPE.SeloInmetro;
-              const sealImage = isInmetro ? seal.inmetroImage : deliverable === DELIVERABLE_TYPE.SeloAnatel ? seal.image : "";
+              const sealImage = deliverable === DELIVERABLE_TYPE.SeloAnatel ? seal.image : "";
               const withSeal = sealImage !== "";
-              const imageOnly = isInmetro ? seal.inmetroImageOnly : seal.imageOnly;
+              const imageOnly = seal.imageOnly;
               return (
                 <div key={deliverable} className={withSeal ? "doc-deliverable doc-deliverable-seal" : "doc-deliverable"}>
                   <span className="doc-badge">{L.included}</span>
@@ -293,7 +292,7 @@ const ProposalDocument = ({ doc }: ProposalDocumentProps) => {
                       className="doc-seal"
                       src={sealImage}
                       alt={label}
-                      data-testid={isInmetro ? "document-inmetro-seal" : "document-seal"}
+                      data-testid="document-seal"
                     />
                   )}
                 </div>
@@ -303,12 +302,6 @@ const ProposalDocument = ({ doc }: ProposalDocumentProps) => {
               <div className="doc-deliverable">
                 <span className="doc-badge doc-badge-muted">{L.notIncluded}</span>
                 <span className="doc-muted">{L.anatelGroup}</span>
-              </div>
-            )}
-            {deliverables.inmetroExcluded && (
-              <div className="doc-deliverable">
-                <span className="doc-badge doc-badge-muted">{L.notIncluded}</span>
-                <span className="doc-muted">{L.inmetroGroup}</span>
               </div>
             )}
           </div>

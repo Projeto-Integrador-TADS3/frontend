@@ -43,7 +43,6 @@ export interface DocLabels {
   included: string;
   notIncluded: string;
   anatelGroup: string;
-  inmetroGroup: string;
   resultLanguage: string;
   terms: string;
   notes: string;
@@ -99,7 +98,6 @@ const PT: DocLabels = {
   included: "Incluso",
   notIncluded: "Não incluso neste escopo",
   anatelGroup: "Selo e Certificado Anatel",
-  inmetroGroup: "Selo Inmetro",
   resultLanguage: "Idioma do resultado",
   terms: "Condições gerais",
   notes: "Observações",
@@ -117,7 +115,6 @@ const PT: DocLabels = {
     2: "Certificado de ensaio",
     3: "Selo Anatel",
     4: "Certificado Anatel",
-    5: "Selo Inmetro",
   },
   languageNames: { 1: "Português", 2: "Inglês" },
 };
@@ -161,7 +158,6 @@ const EN: DocLabels = {
   included: "Included",
   notIncluded: "Not included in this scope",
   anatelGroup: "Anatel seal and certificate",
-  inmetroGroup: "Inmetro seal",
   resultLanguage: "Result language",
   terms: "General terms",
   notes: "Notes",
@@ -179,7 +175,6 @@ const EN: DocLabels = {
     2: "Test certificate / report",
     3: "Anatel seal",
     4: "Anatel certificate",
-    5: "Inmetro seal",
   },
   languageNames: { 1: "Portuguese", 2: "English" },
 };

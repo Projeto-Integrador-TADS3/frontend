@@ -123,37 +123,8 @@ describe("entregáveis e aviso da homologação Anatel", () => {
       included: [],
       hasAnatel: false,
       anatelExcluded: false,
-      hasInmetro: false,
-      inmetroExcluded: false,
     });
     expect(buildDeliverablesView(undefined).anatelExcluded).toBe(false);
-    expect(buildDeliverablesView(undefined).inmetroExcluded).toBe(false);
-  });
-
-  it("Selo Inmetro (5) é independente: não conta como Anatel nem aciona o aviso da homologação", () => {
-    expect(buildDeliverablesView([5])).toEqual({
-      included: [5],
-      hasAnatel: false,
-      anatelExcluded: true,
-      hasInmetro: true,
-      inmetroExcluded: false,
-    });
-    expect(buildDeliverablesView([1, 5]).hasAnatel).toBe(false);
-  });
-
-  it("Anatel e Inmetro juntos: nenhuma linha de exclusão", () => {
-    expect(buildDeliverablesView([5, 3, 4, 1])).toEqual({
-      included: [1, 3, 4, 5],
-      hasAnatel: true,
-      anatelExcluded: false,
-      hasInmetro: true,
-      inmetroExcluded: false,
-    });
-  });
-
-  it("com outros entregáveis e sem o Selo Inmetro: avisa que não está incluso, sem mexer no grupo Anatel", () => {
-    expect(buildDeliverablesView([3])).toMatchObject({ hasAnatel: true, anatelExcluded: false, hasInmetro: false, inmetroExcluded: true });
-    expect(buildDeliverablesView([1])).toMatchObject({ anatelExcluded: true, inmetroExcluded: true });
   });
 
   it("ignora repetidos", () => {
@@ -454,37 +425,16 @@ describe("histórico de versões do modelo", () => {
     ]);
   });
 
-  it("descreve a imagem do selo Inmetro adicionada, trocada e removida", () => {
-    const withInmetro = { ...base, inmetroSealSha256: "iii", sealImageOnly: false };
-    expect(summarizeModelChange(base, withInmetro)).toEqual(["Imagem do selo Inmetro adicionada"]);
-    expect(summarizeModelChange(withInmetro, { ...withInmetro, inmetroSealSha256: "jjj" })).toEqual(["Imagem do selo Inmetro trocada"]);
-    expect(summarizeModelChange(withInmetro, { ...base, inmetroSealSha256: "", sealImageOnly: false })).toEqual(["Imagem do selo Inmetro removida"]);
-    // Os dois selos mudam de uma vez: uma frase para cada.
-    expect(summarizeModelChange(base, { ...base, sealSha256: "aaa", inmetroSealSha256: "iii" })).toEqual([
-      "Imagem do selo Anatel adicionada",
-      "Imagem do selo Inmetro adicionada",
-    ]);
-  });
-
-  it("remover a última imagem de selo derruba a opção junto, também no Inmetro", () => {
-    const only = { ...base, inmetroSealSha256: "iii", sealImageOnly: true };
-    expect(summarizeModelChange(only, { ...base, inmetroSealSha256: "", sealImageOnly: false })).toEqual([
-      "Imagem do selo Inmetro removida",
-      "Modo do selo alterado: imagem e texto",
-    ]);
-  });
-
   it("versões antigas, sem campos do selo, não geram frases sobre o selo", () => {
     // `base` não tem sealSha256 nem sealImageOnly, como os snapshots gravados antes do selo.
-    expect(summarizeModelChange(base, { ...base, sealSha256: "", inmetroSealSha256: "", sealImageOnly: false })).toEqual(["Salvo sem mudanças de conteúdo"]);
+    expect(summarizeModelChange(base, { ...base, sealSha256: "", sealImageOnly: false })).toEqual(["Salvo sem mudanças de conteúdo"]);
     expect(summarizeModelChange({ ...base, legalName: "Outro" }, base)).toEqual(["Dados da empresa: razão social"]);
   });
 });
 
-describe("imagem do selo no documento", () => {
+  describe("imagem do selo no documento", () => {
   const SEAL = "data:image/png;base64,AAAA";
-  const INMETRO = "data:image/png;base64,BBBB";
-  const NONE = { image: "", inmetroImage: "", imageOnly: false, inmetroImageOnly: false };
+  const NONE = { image: "", imageOnly: false };
 
   it("só aparece quando a proposta inclui o Selo Anatel (3)", () => {
     expect(resolveSealDisplay({ sealDataUrl: SEAL, sealImageOnly: false }, [1, 3, 4])).toEqual({ ...NONE, image: SEAL });
@@ -501,7 +451,6 @@ describe("imagem do selo no documento", () => {
   it("documento congelado antes do selo (sem os campos) segue como sempre", () => {
     const old = {} as Parameters<typeof resolveSealDisplay>[0];
     expect(resolveSealDisplay(old, [3])).toEqual(NONE);
-    expect(resolveSealDisplay(old, [3, 5])).toEqual(NONE);
   });
 
   it("o exemplo do modelo carrega a imagem e a opção", () => {
@@ -513,62 +462,6 @@ describe("imagem do selo no documento", () => {
     expect(resolveSealDisplay(withoutSeal.template, withoutSeal.proposal.deliverables).image).toBe("");
   });
 
-  describe("Selo Inmetro (5) e os dois selos juntos", () => {
-    const show = (anatelImg: string, inmetroImg: string, only: boolean, included: number[]) =>
-      resolveSealDisplay({ sealDataUrl: anatelImg, inmetroSealDataUrl: inmetroImg, sealImageOnly: only }, included);
-
-    it("nenhum selo na proposta: nenhuma imagem, com ou sem a opção", () => {
-      expect(show(SEAL, INMETRO, false, [1])).toEqual(NONE);
-      expect(show(SEAL, INMETRO, true, [1, 4])).toEqual(NONE);
-    });
-
-    it("só Anatel: a imagem do Inmetro não aparece e o aviso só some com a imagem do Anatel", () => {
-      expect(show(SEAL, INMETRO, false, [3])).toEqual({ ...NONE, image: SEAL });
-      expect(show(SEAL, INMETRO, true, [3])).toEqual({ ...NONE, image: SEAL, imageOnly: true });
-      expect(show("", INMETRO, true, [3])).toEqual(NONE);
-    });
-
-    it("só Inmetro: a imagem aparece, mas a opção nunca esconde o aviso da homologação Anatel", () => {
-      expect(show(SEAL, INMETRO, false, [5])).toEqual({ ...NONE, inmetroImage: INMETRO });
-      const only = show(SEAL, INMETRO, true, [5]);
-      expect(only).toEqual({ ...NONE, inmetroImage: INMETRO, inmetroImageOnly: true });
-      expect(only.imageOnly).toBe(false);
-      // Sem imagem do Inmetro, a opção é ignorada para essa linha.
-      expect(show(SEAL, "", true, [5])).toEqual(NONE);
-    });
-
-    it("só Inmetro com certificado Anatel (4): o aviso Anatel continua valendo", () => {
-      const display = show(SEAL, INMETRO, true, [4, 5]);
-      expect(display.imageOnly).toBe(false);
-      expect(display.inmetroImageOnly).toBe(true);
-    });
-
-    it("os dois selos: cada linha segue a opção na sua própria imagem", () => {
-      expect(show(SEAL, INMETRO, false, [3, 5])).toEqual({ ...NONE, image: SEAL, inmetroImage: INMETRO });
-      expect(show(SEAL, INMETRO, true, [3, 5])).toEqual({ image: SEAL, inmetroImage: INMETRO, imageOnly: true, inmetroImageOnly: true });
-      // Só o Inmetro tem imagem: a linha do Anatel sai com texto e o aviso permanece.
-      expect(show("", INMETRO, true, [3, 5])).toEqual({ ...NONE, inmetroImage: INMETRO, inmetroImageOnly: true });
-      // Só o Anatel tem imagem.
-      expect(show(SEAL, "", true, [3, 5])).toEqual({ ...NONE, image: SEAL, imageOnly: true });
-      expect(show("", "", true, [3, 5])).toEqual(NONE);
-    });
-
-    it("congelado antes do selo Inmetro (sem os campos): Anatel normal, Inmetro sem imagem", () => {
-      const old = { sealDataUrl: SEAL, sealImageOnly: true } as Parameters<typeof resolveSealDisplay>[0];
-      expect(resolveSealDisplay(old, [3, 5])).toEqual({ ...NONE, image: SEAL, imageOnly: true });
-    });
-
-    it("o exemplo do modelo carrega a imagem do Inmetro e o entregável 5", () => {
-      const doc = buildSampleDocument(
-        { ...template, sealDataUrl: SEAL, inmetroSealDataUrl: INMETRO, sealImageOnly: true },
-        { language: 1, withAnatel: false, withInmetro: true },
-      );
-      expect(doc.proposal.deliverables).toEqual([1, 5]);
-      expect(resolveSealDisplay(doc.template, doc.proposal.deliverables)).toEqual({ ...NONE, inmetroImage: INMETRO, inmetroImageOnly: true });
-      expect(buildSampleDocument(template, { language: 1, withAnatel: true, withInmetro: true }).proposal.deliverables).toEqual([1, 3, 4, 5]);
-      expect(buildSampleDocument(template, { language: 1, withAnatel: true }).proposal.deliverables).toEqual([1, 3, 4]);
-    });
-  });
 });
 
 describe("logo", () => {

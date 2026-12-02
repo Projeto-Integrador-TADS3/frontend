@@ -3,7 +3,6 @@ import type { DocumentCompanyFields, DocumentSignatoryDto, DocumentTextSetDto, P
 export interface SampleTemplateInput extends DocumentCompanyFields {
   logoDataUrl: string;
   sealDataUrl?: string;
-  inmetroSealDataUrl?: string;
   sealImageOnly?: boolean;
   texts: DocumentTextSetDto;
   signatories: DocumentSignatoryDto[];
@@ -12,10 +11,10 @@ export interface SampleTemplateInput extends DocumentCompanyFields {
 /** Proposta de exemplo para o Admin ver como o modelo fica no papel, sem precisar de uma proposta real. */
 export const buildSampleDocument = (
   template: SampleTemplateInput,
-  options: { language: 1 | 2; withAnatel: boolean; withInmetro?: boolean },
+  options: { language: 1 | 2; withAnatel: boolean },
 ): ProposalDocumentDto => {
   const en = options.language === 2;
-  const deliverables = [1, ...(options.withAnatel ? [3, 4] : []), ...(options.withInmetro ? [5] : [])];
+  const deliverables = [1, ...(options.withAnatel ? [3, 4] : [])];
   const createdAt = "2026-11-16T15:00:00.000Z";
   const validUntil = new Date(`2026-11-16T12:00:00`);
   validUntil.setDate(validUntil.getDate() + template.validityDays);
@@ -40,8 +39,6 @@ export const buildSampleDocument = (
       logoSha256: "",
       sealSha256: "",
       sealDataUrl: template.sealDataUrl ?? "",
-      inmetroSealSha256: "",
-      inmetroSealDataUrl: template.inmetroSealDataUrl ?? "",
       sealImageOnly: template.sealImageOnly ?? false,
       legalName: template.legalName.trim() || "Nome da sua empresa",
     },

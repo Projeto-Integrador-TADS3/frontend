@@ -60,7 +60,7 @@ const ModelHistorySheet = ({ open, onOpenChange, currentVersion, hasUnsavedChang
   const confirmRestore = (version: number) => {
     if (
       window.confirm(
-        `Restaurar a versão ${version}? O conteúdo dela vira uma versão nova do modelo (o histórico não é apagado). A logo e as imagens dos selos (Anatel e Inmetro) atuais são mantidas. Propostas que já têm o texto congelado não mudam.`,
+        `Restaurar a versão ${version}? O conteúdo dela vira uma versão nova do modelo (o histórico não é apagado). A logo e a imagem do selo Anatel atual são mantidas. Propostas que já têm o texto congelado não mudam.`,
       )
     ) {
       onRestore(version);

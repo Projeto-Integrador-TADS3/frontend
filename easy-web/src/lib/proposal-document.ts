@@ -106,51 +106,38 @@ export interface DeliverablesView {
   hasAnatel: boolean;
   /** Há outros entregáveis e nada de Anatel: o documento diz que a Anatel não está incluída. */
   anatelExcluded: boolean;
-  /** O Selo Inmetro (5) está na proposta. É independente da Anatel e nunca aciona o aviso da homologação Anatel. */
-  hasInmetro: boolean;
-  /** Há outros entregáveis e nada de Selo Inmetro: o documento diz que o selo do Inmetro não está incluído. */
-  inmetroExcluded: boolean;
 }
 
 export interface SealDisplay {
   /** Imagem do selo Anatel (data URL) a mostrar ao lado do entregável; vazio quando não há o que mostrar. */
   image: string;
-  /** Imagem do selo Inmetro (data URL) a mostrar ao lado do entregável; vazio quando não há o que mostrar. */
-  inmetroImage: string;
   /**
    * "Só a imagem" vale para a linha do Selo Anatel (sai sem o texto) e esconde o aviso da homologação Anatel.
    * Só é verdadeiro quando a imagem do selo Anatel está sendo mostrada.
    */
   imageOnly: boolean;
-  /** "Só a imagem" vale para a linha do Selo Inmetro (sai sem o texto). Só é verdadeiro com a imagem do Inmetro sendo mostrada. */
-  inmetroImageOnly: boolean;
 }
 
 /**
- * Cada imagem só aparece quando a proposta inclui o seu entregável (Selo Anatel 3, Selo Inmetro 5) e o modelo tem
- * a imagem. A opção "só a imagem" é compartilhada, mas age por selo: sem a imagem daquele selo ela é ignorada e a
- * linha sai como sempre. O aviso da homologação Anatel só some junto com a imagem do selo Anatel (nunca por causa do Inmetro).
+ * A imagem só aparece quando a proposta inclui o entregável Selo Anatel (3) e o modelo tem a imagem.
+ * Sem a imagem, a linha sai como sempre. O aviso da homologação Anatel só some junto com a imagem do selo.
  */
 export const resolveSealDisplay = (
-  template: Partial<Pick<ProposalDocumentTemplateDto, "sealDataUrl" | "inmetroSealDataUrl" | "sealImageOnly">>,
+  template: Partial<Pick<ProposalDocumentTemplateDto, "sealDataUrl" | "sealImageOnly">>,
   included: number[],
 ): SealDisplay => {
   const image = included.includes(DELIVERABLE_TYPE.SeloAnatel) ? template.sealDataUrl || "" : "";
-  const inmetroImage = included.includes(DELIVERABLE_TYPE.SeloInmetro) ? template.inmetroSealDataUrl || "" : "";
   const imageOnly = !!template.sealImageOnly;
-  return { image, inmetroImage, imageOnly: image !== "" && imageOnly, inmetroImageOnly: inmetroImage !== "" && imageOnly };
+  return { image, imageOnly: image !== "" && imageOnly };
 };
 
 export const buildDeliverablesView = (deliverables: number[] | null | undefined): DeliverablesView => {
   const included = [...new Set((deliverables ?? []).map(Number))].sort((a, b) => a - b);
   const hasAnatel = included.includes(DELIVERABLE_TYPE.SeloAnatel) || included.includes(DELIVERABLE_TYPE.CertificadoAnatel);
-  const hasInmetro = included.includes(DELIVERABLE_TYPE.SeloInmetro);
   return {
     included,
     hasAnatel,
     anatelExcluded: included.length > 0 && !hasAnatel,
-    hasInmetro,
-    inmetroExcluded: included.length > 0 && !hasInmetro,
   };
 };
 
