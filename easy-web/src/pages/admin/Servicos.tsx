@@ -43,7 +43,7 @@ import { canManageCatalog, canManagePricing, ROLES } from "@/lib/roles";
 import ServicePricingSection, { type ServicePricingForm } from "@/components/service/ServicePricingSection";
 import NatelBadge from "@/components/proposal/NatelBadge";
 import { classificationOf } from "@/lib/natel";
-import { computeFinalPrice, isNonNegativeAmount, validateRoleHour } from "@/lib/service-pricing";
+import { isNonNegativeAmount, validateRoleHour } from "@/lib/service-pricing";
 
 const SERVICE_TYPE_EXTERNO = "2";
 const SERVICE_TYPE_INTERNO = "1";
@@ -68,9 +68,7 @@ const emptyForm = (): ServiceForm => ({
   type: SERVICE_TYPE_INTERNO,
   engineerHours: "0",
   technicianHours: "0",
-  financialPrice: "",
-  commercialPrice: "",
-  commercialWeight: "100",
+  price: "",
   roleHours: [],
 });
 
@@ -202,8 +200,7 @@ const Servicos = () => {
 
   const pricingValid =
     !showPricing ||
-    (isNonNegativeAmount(form.financialPrice) &&
-      isNonNegativeAmount(form.commercialPrice) &&
+    (isNonNegativeAmount(form.price) &&
       form.roleHours.every((row) => validateRoleHour(row) === null));
 
   const operationalValid =
@@ -256,9 +253,7 @@ const Servicos = () => {
       type: String(Number(service.type)),
       engineerHours: String(service.engineerHours ?? 0),
       technicianHours: String(service.technicianHours ?? 0),
-      financialPrice: moneyField(service.financialPrice ?? service.price),
-      commercialPrice: moneyField(service.commercialPrice ?? service.price),
-      commercialWeight: moneyField(service.commercialWeight) || "100",
+      price: moneyField(service.price),
       roleHours: (service.roleHours ?? []).map((item) => ({
         role: item.role,
         hours: String(item.hours),
@@ -296,15 +291,9 @@ const Servicos = () => {
     setIsSubmitting(true);
 
     // Quem não precifica nunca envia campos de preço: o backend mantém os valores atuais.
-    const financialPrice = Number(form.financialPrice);
-    const commercialPrice = Number(form.commercialPrice);
-    const commercialWeight = Number(form.commercialWeight || 100);
     const pricing = showPricing
       ? {
-          price: computeFinalPrice(financialPrice, commercialPrice, commercialWeight),
-          financialPrice,
-          commercialPrice,
-          commercialWeight,
+          price: Number(form.price),
           ...(!editingServiceId || roleHoursDirty
             ? {
                 roleHours: form.roleHours.map((row) => ({

@@ -1,12 +1,9 @@
 import { useState } from "react";
 import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
-import { Slider } from "@/components/ui/slider";
 import { formatCurrency, formatHours } from "@/lib/catalog";
 import {
   ROLE_SUGGESTIONS,
-  clampWeight,
   computeBasePrice,
-  computeFinalPrice,
   computeTotalHours,
   isNonNegativeAmount,
   roleHourBasePrice,
@@ -20,9 +17,7 @@ export interface RoleHourFormRow {
 }
 
 export interface ServicePricingForm {
-  financialPrice: string;
-  commercialPrice: string;
-  commercialWeight: string;
+  price: string;
   roleHours: RoleHourFormRow[];
 }
 
@@ -42,7 +37,7 @@ const toNumbers = (rows: RoleHourFormRow[]) =>
   rows.map((row) => ({ hours: Number(row.hours) || 0, hourlyRate: Number(row.hourlyRate) || 0 }));
 
 /**
- * Horas por cargo e preço composto (financeiro × comercial). Só deve ser
+ * Horas por cargo e preço do serviço. Só deve ser
  * renderizado para Comercial/Admin: o Engenheiro nunca vê esta seção.
  */
 const ServicePricingSection = ({ value, onChange, knownRoles = [] }: ServicePricingSectionProps) => {
@@ -50,10 +45,7 @@ const ServicePricingSection = ({ value, onChange, knownRoles = [] }: ServicePric
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [draftError, setDraftError] = useState("");
 
-  const weight = clampWeight(value.commercialWeight === "" ? 100 : Number(value.commercialWeight));
-  const financialValid = isNonNegativeAmount(value.financialPrice);
-  const commercialValid = isNonNegativeAmount(value.commercialPrice);
-  const finalPrice = computeFinalPrice(Number(value.financialPrice), Number(value.commercialPrice), weight);
+  const priceValid = isNonNegativeAmount(value.price);
   const hasRoleHours = value.roleHours.length > 0;
   // Sem horas por cargo não há preço-base: o valor salvo em serviços antigos era só uma cópia do preço.
   const basePrice = hasRoleHours ? computeBasePrice(toNumbers(value.roleHours)) : null;
@@ -242,74 +234,23 @@ const ServicePricingSection = ({ value, onChange, knownRoles = [] }: ServicePric
         </div>
       </section>
 
-      <section className="rounded-lg border border-border p-4">
-        <p className="text-sm font-semibold">Preço composto</p>
-        <p className="mb-3 text-xs text-muted-foreground">
-          O valor financeiro vem do cálculo feito fora da plataforma; o peso define quanto do preço final vem do valor comercial.
-        </p>
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="flex flex-col gap-1">
-            <label className="text-xs font-medium text-muted-foreground" htmlFor="service-financial-price">Valor financeiro (R$)</label>
-            <input
-              id="service-financial-price"
-              type="number"
-              min="0"
-              step="0.01"
-              value={value.financialPrice}
-              onChange={(event) => onChange({ financialPrice: event.target.value })}
-              placeholder="0,00"
-              aria-invalid={value.financialPrice !== "" && !financialValid}
-              className={`${inputClass} py-2.5`}
-            />
-            {value.financialPrice !== "" && !financialValid && (
-              <p className="text-[11px] text-red-600">Informe um valor não-negativo.</p>
-            )}
-          </div>
-          <div className="flex flex-col gap-1">
-            <label className="text-xs font-medium text-muted-foreground" htmlFor="service-commercial-price">Valor comercial (R$)</label>
-            <input
-              id="service-commercial-price"
-              type="number"
-              min="0"
-              step="0.01"
-              value={value.commercialPrice}
-              onChange={(event) => onChange({ commercialPrice: event.target.value })}
-              placeholder="0,00"
-              aria-invalid={value.commercialPrice !== "" && !commercialValid}
-              className={`${inputClass} py-2.5`}
-            />
-            {value.commercialPrice !== "" && !commercialValid && (
-              <p className="text-[11px] text-red-600">Informe um valor não-negativo.</p>
-            )}
-          </div>
-        </div>
-
-        <div className="mt-4">
-          <div className="mb-2 flex items-center justify-between text-xs font-medium text-muted-foreground">
-            <span>Financeiro {formatNumberPercent(100 - weight)}</span>
-            <span>Comercial {formatNumberPercent(weight)}</span>
-          </div>
-          <Slider
-            value={[weight]}
-            min={0}
-            max={100}
-            step={1}
-            onValueChange={([next]) => onChange({ commercialWeight: String(next) })}
-            aria-label="Peso do valor comercial"
-          />
-        </div>
-
-        <div className="mt-4 flex items-center justify-between rounded-md bg-foreground/5 px-3 py-2.5">
-          <span className="text-sm font-medium">Preço final</span>
-          <span className="text-base font-bold tabular-nums">
-            {financialValid && commercialValid ? formatCurrency(finalPrice) : "—"}
-          </span>
-        </div>
-      </section>
+      <div className="flex flex-col gap-1">
+        <label className="text-xs font-medium text-muted-foreground" htmlFor="service-price">Preço (R$)</label>
+        <input
+          id="service-price"
+          type="number"
+          min="0"
+          step="0.01"
+          value={value.price}
+          onChange={(event) => onChange({ price: event.target.value })}
+          placeholder="0,00"
+          aria-invalid={value.price !== "" && !priceValid}
+          className={`${inputClass} py-2.5`}
+        />
+        {value.price !== "" && !priceValid && <p className="text-[11px] text-red-600">Informe um valor não-negativo.</p>}
+      </div>
     </div>
   );
 };
-
-const formatNumberPercent = (value: number) => `${Math.round(value)}%`;
 
 export default ServicePricingSection;
