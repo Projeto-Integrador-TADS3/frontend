@@ -17,6 +17,7 @@ import {
   CERTIFICATION_BODY_TYPE_LABELS,
   createCertificationBody,
   DELIVERABLE_LABELS,
+  DELIVERABLE_TYPE,
   DISCOUNT_TYPE,
   formatCurrency,
   PAYMENT_METHOD,
@@ -420,7 +421,18 @@ const LanguageToggle = ({
   </div>
 );
 
-export const DeliveryFields = ({ draft, onChange, disabled }: { draft: ProposalDetailsDraft; onChange: Patch; disabled?: boolean }) => {
+export const DeliveryFields = ({
+  draft,
+  onChange,
+  disabled,
+  automaticSeal,
+}: {
+  draft: ProposalDetailsDraft;
+  onChange: Patch;
+  disabled?: boolean;
+  /** Selo Anatel calculado pelos itens (equipamento acreditado). O usuário não marca nem desmarca. */
+  automaticSeal?: boolean;
+}) => {
   const [expanded, setExpanded] = useState(false);
   // Também abre quando o idioma do resultado chega preenchido (revisão, repetir, rascunho).
   const showResultLanguage = expanded || draft.resultLanguage !== null;
@@ -438,16 +450,24 @@ export const DeliveryFields = ({ draft, onChange, disabled }: { draft: ProposalD
         <div className="flex flex-wrap gap-2">
           {Object.entries(DELIVERABLE_LABELS).map(([key, text]) => {
             const value = Number(key);
-            const active = draft.deliverables.includes(value);
+            const isSeal = value === DELIVERABLE_TYPE.SeloAnatel && automaticSeal !== undefined;
+            const active = isSeal ? Boolean(automaticSeal) : draft.deliverables.includes(value);
             return (
               <button
                 key={key}
                 type="button"
                 aria-pressed={active}
-                disabled={disabled}
+                disabled={disabled || isSeal}
+                title={
+                  isSeal
+                    ? automaticSeal
+                      ? "Automático: a proposta tem equipamento acreditado."
+                      : "Automático: entra quando a proposta tiver equipamento acreditado."
+                    : undefined
+                }
                 onClick={() => toggle(value)}
                 className={cn(
-                  "rounded-full border px-4 py-1.5 text-sm transition-colors",
+                  "rounded-full border px-4 py-1.5 text-sm transition-colors disabled:cursor-not-allowed",
                   active
                     ? "border-foreground bg-foreground text-background"
                     : "border-border text-muted-foreground hover:border-foreground/50 hover:text-foreground",
@@ -458,7 +478,12 @@ export const DeliveryFields = ({ draft, onChange, disabled }: { draft: ProposalD
             );
           })}
         </div>
-        {draft.deliverables.length === 0 && (
+        {automaticSeal !== undefined && (
+          <p className="mt-1.5 text-xs text-muted-foreground">
+            O selo Anatel é automático: entra quando há equipamento acreditado nos itens.
+          </p>
+        )}
+        {draft.deliverables.length === 0 && !automaticSeal && (
           <p className="mt-1.5 text-xs text-muted-foreground">Nenhum entregável marcado. Pode ficar assim, se for o caso.</p>
         )}
       </div>

@@ -299,7 +299,15 @@ const ProposalRevisionDialog = ({
             </DialogSection>
 
             <DialogSection title="Entrega">
-              <DeliveryFields key={open ? proposal.id : "closed"} draft={details} onChange={patchDetails} disabled={mutation.isPending} />
+              <DeliveryFields
+                key={open ? proposal.id : "closed"}
+                draft={details}
+                onChange={patchDetails}
+                disabled={mutation.isPending}
+                automaticSeal={items.some((item) =>
+                  item.serviceIds.some((id) => (servicesQuery.data ?? []).some((service) => service.id === id && service.isAccredited)),
+                )}
+              />
             </DialogSection>
 
             <DialogSection title="Condições comerciais">

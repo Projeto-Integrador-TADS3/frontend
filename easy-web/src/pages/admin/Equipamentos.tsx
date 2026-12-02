@@ -1,22 +1,28 @@
 import { useEffect, useMemo, useState } from "react";
 import AdminLayout from "@/components/AdminLayout";
 import VersionHistoryDialog from "@/components/VersionHistoryDialog";
-import { ChevronLeft, ChevronRight, Pencil, Plus, Power, Search, Trash2 } from "lucide-react";
+import { BadgeCheck, ChevronLeft, ChevronRight, Eye, Pencil, Plus, Power, Search, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import {
   deleteEquipment,
   EquipmentDto,
   getEquipments,
+  getEquipmentTypeLabel,
   getManufacturers,
   ManufacturerDto,
   toggleEquipment,
   VERSIONED_ENTITIES,
 } from "@/lib/catalog";
+import { useAuth } from "@/contexts/AuthContext";
+import { canManageCatalog } from "@/lib/roles";
 
 const stripHtml = (value: string) => value.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 
 const Equipamentos = () => {
   const navigate = useNavigate();
+  const { session } = useAuth();
+  /** Engenheiro e Admin mantêm equipamentos; o Comercial só visualiza. */
+  const canWrite = canManageCatalog(session?.user.role);
   const [equipments, setEquipments] = useState<EquipmentDto[]>([]);
   const [manufacturers, setManufacturers] = useState<ManufacturerDto[]>([]);
   const [search, setSearch] = useState("");
@@ -73,8 +79,8 @@ const Equipamentos = () => {
         equipment.name,
         manufacturerById.get(equipment.manufacturerId)?.name,
         equipment.model,
-        equipment.requirement,
-        stripHtml(equipment.scope),
+        getEquipmentTypeLabel(equipment.type),
+        equipment.isAccredited ? "acreditado" : "",
         ...equipment.technologies.map((technology) => technology.name),
       ]
         .filter(Boolean)
@@ -132,16 +138,20 @@ const Equipamentos = () => {
         <div>
           <h1 className="font-heading text-2xl font-bold tracking-tight">Equipamentos</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Consulte equipamentos, fabricantes e status cadastrados no backend.
+            {canWrite
+              ? "Consulte e mantenha os equipamentos. Eles também podem ser cadastrados direto na criação do serviço."
+              : "Consulte os equipamentos cadastrados. Somente Engenheiro e Admin alteram este cadastro."}
           </p>
         </div>
-        <button
-          onClick={() => navigate("/admin/equipamentos/novo")}
-          className="flex items-center gap-2 rounded-lg bg-foreground px-5 py-2.5 text-sm font-semibold text-background transition-opacity hover:opacity-90"
-        >
-          <Plus className="h-4 w-4" />
-          Novo Equipamento
-        </button>
+        {canWrite && (
+          <button
+            onClick={() => navigate("/admin/equipamentos/novo")}
+            className="flex items-center gap-2 rounded-lg bg-foreground px-5 py-2.5 text-sm font-semibold text-background transition-opacity hover:opacity-90"
+          >
+            <Plus className="h-4 w-4" />
+            Novo Equipamento
+          </button>
+        )}
       </div>
 
       <div className="mb-4 flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2.5 md:w-80">
@@ -175,9 +185,8 @@ const Equipamentos = () => {
                 <th className="px-6 py-4">Nome</th>
                 <th className="px-6 py-4">Fabricante</th>
                 <th className="px-6 py-4">Modelo</th>
+                <th className="px-6 py-4">Tipo</th>
                 <th className="px-6 py-4">Tecnologias</th>
-                <th className="px-6 py-4">Requisito</th>
-                <th className="px-6 py-4">Escopo</th>
                 <th className="px-6 py-4">Status</th>
                 <th className="px-6 py-4">Ações</th>
               </tr>
@@ -185,7 +194,7 @@ const Equipamentos = () => {
             <tbody>
               {isLoading && (
                 <tr>
-                  <td className="px-6 py-8 text-center text-muted-foreground" colSpan={8}>
+                  <td className="px-6 py-8 text-center text-muted-foreground" colSpan={7}>
                     Carregando equipamentos...
                   </td>
                 </tr>
@@ -193,7 +202,7 @@ const Equipamentos = () => {
 
               {!isLoading && filteredEquipments.length === 0 && (
                 <tr>
-                  <td className="px-6 py-8 text-center text-muted-foreground" colSpan={8}>
+                  <td className="px-6 py-8 text-center text-muted-foreground" colSpan={7}>
                     Nenhum equipamento encontrado.
                   </td>
                 </tr>
@@ -219,6 +228,32 @@ const Equipamentos = () => {
                     </td>
                     <td className="px-6 py-4 text-muted-foreground">{equipment.model}</td>
                     <td className="px-6 py-4">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-muted-foreground">{getEquipmentTypeLabel(equipment.type)}</span>
+                        {equipment.isAccredited && (
+                          <span
+                            title="Acreditado: a proposta recebe o selo Anatel"
+                            className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700"
+                          >
+                            <BadgeCheck className="h-3 w-3" />
+                            Acreditado
+                          </span>
+                        )}
+                        {equipment.sourceEquipmentId && (
+                          <span
+                            title={`Criado a partir de outro equipamento ao cadastrar um serviço${
+                              equipments.find((item) => item.id === equipment.sourceEquipmentId)?.name
+                                ? ` (origem: ${equipments.find((item) => item.id === equipment.sourceEquipmentId)?.name})`
+                                : ""
+                            }`}
+                            className="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
+                          >
+                            Instância
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-6 py-4">
                       <div className="flex max-w-64 flex-wrap gap-1">
                         {equipment.technologies.length === 0 && (
                           <span className="text-muted-foreground">-</span>
@@ -226,19 +261,13 @@ const Equipamentos = () => {
                         {equipment.technologies.map((technology) => (
                           <span
                             key={technology.id}
-                            title={stripHtml(technology.description ?? "")}
+                            title={stripHtml(technology.scope ?? "")}
                             className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-medium"
                           >
                             {technology.name}
                           </span>
                         ))}
                       </div>
-                    </td>
-                    <td className="max-w-64 truncate px-6 py-4 text-muted-foreground">
-                      {equipment.requirement}
-                    </td>
-                    <td className="max-w-64 truncate px-6 py-4 text-muted-foreground">
-                      {stripHtml(equipment.scope)}
                     </td>
                     <td className="px-6 py-4">
                       <span
@@ -263,10 +292,12 @@ const Equipamentos = () => {
                           type="button"
                           onClick={() => navigate(`/admin/equipamentos/${equipment.id}`)}
                           className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                          aria-label="Editar equipamento"
+                          aria-label={canWrite ? "Editar equipamento" : "Ver equipamento"}
                         >
-                          <Pencil className="h-4 w-4" />
+                          {canWrite ? <Pencil className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                         </button>
+                        {canWrite && (
+                        <>
                         <button
                           type="button"
                           disabled={updatingId === equipment.id}
@@ -285,6 +316,8 @@ const Equipamentos = () => {
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
+                        </>
+                        )}
                       </div>
                     </td>
                   </tr>

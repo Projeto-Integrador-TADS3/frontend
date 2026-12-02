@@ -27,7 +27,6 @@ export const queryKeys = {
     equipments: ["catalog", "equipments"] as const,
     services: ["catalog", "services"] as const,
     manufacturers: ["catalog", "manufacturers"] as const,
-    criticalAnalyses: ["catalog", "critical-analyses"] as const,
     /** Só ativos. Invalidar esta chave também atualiza a lista com inativos. */
     laboratories: ["catalog", "laboratories"] as const,
     laboratoriesAll: ["catalog", "laboratories", "all"] as const,

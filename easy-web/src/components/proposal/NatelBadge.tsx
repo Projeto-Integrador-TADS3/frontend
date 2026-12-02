@@ -1,5 +1,5 @@
 import { BadgeCheck } from "lucide-react";
-import { getClassificationLabel } from "@/lib/natel";
+import { SEAL_NAME, getClassificationLabel } from "@/lib/natel";
 import { cn } from "@/lib/utils";
 
 interface NatelBadgeProps {
@@ -9,20 +9,20 @@ interface NatelBadgeProps {
   className?: string;
 }
 
-/** Selo "NATEL" com a classificação (Rastreável/Acreditado). Não renderiza nada sem classificação. */
+/** Selo Anatel com a classificação (Acreditado; Rastreável só em propostas antigas). Não renderiza nada sem classificação. */
 const NatelBadge = ({ classification, compact = false, className }: NatelBadgeProps) => {
   const label = getClassificationLabel(classification);
   if (!label) return null;
   return (
     <span
-      title={`Selo NATEL · ${label}`}
+      title={`${SEAL_NAME} · ${label}`}
       className={cn(
         "inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700",
         className,
       )}
     >
       <BadgeCheck className="h-3.5 w-3.5" />
-      NATEL{compact ? "" : ` · ${label}`}
+      Anatel{compact ? "" : ` · ${label}`}
     </span>
   );
 };

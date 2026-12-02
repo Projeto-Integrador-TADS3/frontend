@@ -17,12 +17,17 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { useAuth } from "@/contexts/AuthContext";
+import { canManageCatalog } from "@/lib/roles";
 
 const emptyForm = {
   name: "",
 };
 
 const Fabricantes = () => {
+  const { session } = useAuth();
+  /** Engenheiro e Admin mantêm fabricantes; o Comercial só visualiza. */
+  const canWrite = canManageCatalog(session?.user.role);
   const [manufacturers, setManufacturers] = useState<ManufacturerDto[]>([]);
   const [search, setSearch] = useState("");
   const [form, setForm] = useState(emptyForm);
@@ -159,17 +164,21 @@ const Fabricantes = () => {
         <div>
           <h1 className="font-heading text-2xl font-bold tracking-tight">Fabricantes</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Consulte e mantenha os fabricantes cadastrados no sistema.
+            {canWrite
+              ? "Consulte e mantenha os fabricantes cadastrados no sistema."
+              : "Consulte os fabricantes cadastrados. Somente Engenheiro e Admin alteram este cadastro."}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={openCreateForm}
-          className="inline-flex items-center gap-2 rounded-lg bg-foreground px-5 py-2.5 text-sm font-semibold text-background transition-opacity hover:opacity-90"
-        >
-          <Plus className="h-4 w-4" />
-          Adicionar Fabricante
-        </button>
+        {canWrite && (
+          <button
+            type="button"
+            onClick={openCreateForm}
+            className="inline-flex items-center gap-2 rounded-lg bg-foreground px-5 py-2.5 text-sm font-semibold text-background transition-opacity hover:opacity-90"
+          >
+            <Plus className="h-4 w-4" />
+            Adicionar Fabricante
+          </button>
+        )}
       </div>
 
       <Dialog open={isFormOpen} onOpenChange={(open) => !open && closeForm()}>
@@ -289,22 +298,26 @@ const Fabricantes = () => {
                           title={manufacturer.name}
                           iconOnly
                         />
-                        <button
-                          type="button"
-                          onClick={() => openEditForm(manufacturer)}
-                          className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                          aria-label="Editar fabricante"
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(manufacturer)}
-                          className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-                          aria-label="Excluir fabricante"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
+                        {canWrite && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => openEditForm(manufacturer)}
+                              className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                              aria-label="Editar fabricante"
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(manufacturer)}
+                              className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                              aria-label="Excluir fabricante"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </>
+                        )}
                       </div>
                     </td>
                   </tr>

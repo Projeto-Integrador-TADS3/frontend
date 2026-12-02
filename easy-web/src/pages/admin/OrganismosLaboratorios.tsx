@@ -23,7 +23,7 @@ import {
   updateLaboratory,
 } from "@/lib/catalog";
 import { queryKeys } from "@/lib/query-keys";
-import { canManageCertificationBodies, isAdmin } from "@/lib/roles";
+import { canManageCatalog, canManageCertificationBodies } from "@/lib/roles";
 
 const inputClass =
   "w-full rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground";
@@ -237,7 +237,7 @@ const LaboratoriesSection = ({ canWrite }: { canWrite: boolean }) => {
             O laboratório aparece na proposta. Com só um ativo, ele é escolhido automaticamente.
           </p>
           {!canWrite && (
-            <p className="mt-1 text-xs text-muted-foreground">Somente administradores podem alterar laboratórios.</p>
+            <p className="mt-1 text-xs text-muted-foreground">Somente Engenheiro e Admin alteram laboratórios. O Comercial apenas visualiza.</p>
           )}
         </div>
         {canWrite && (
@@ -636,7 +636,7 @@ const OrganismosLaboratorios = () => {
           <CertificationBodiesSection canWrite={canManageCertificationBodies(role)} />
         </TabsContent>
         <TabsContent value="laboratorios">
-          <LaboratoriesSection canWrite={isAdmin(role)} />
+          <LaboratoriesSection canWrite={canManageCatalog(role)} />
         </TabsContent>
       </Tabs>
     </AdminLayout>
