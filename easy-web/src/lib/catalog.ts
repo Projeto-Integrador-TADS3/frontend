@@ -271,9 +271,6 @@ export interface ServiceRoleHourPayload {
 /** Campos de preço: só Comercial/Admin enviam; o backend ignora os de outros perfis. */
 interface ServicePricingPayload {
   price?: number;
-  financialPrice?: number;
-  commercialPrice?: number;
-  commercialWeight?: number;
   /** Substitui toda a composição; omitido mantém a atual. */
   roleHours?: ServiceRoleHourPayload[];
 }

@@ -1,7 +1,6 @@
 /**
- * Regras de preço composto do serviço, espelhando ServiceModel no backend:
- * - preço-base = soma de horas × valor/hora de cada cargo;
- * - preço final = financeiro × (1 − peso/100) + comercial × peso/100.
+ * Regras de horas por cargo, espelhando ServiceModel no backend:
+ * preço-base = soma de horas × valor/hora de cada cargo.
  * Os valores exibidos aqui são uma prévia; o backend recalcula ao salvar.
  */
 
@@ -21,18 +20,6 @@ export const computeBasePrice = (items: Pick<RoleHourDraft, "hours" | "hourlyRat
 
 export const computeTotalHours = (items: Pick<RoleHourDraft, "hours">[]) =>
   items.reduce((sum, item) => sum + (Number(item.hours) || 0), 0);
-
-export const clampWeight = (weight: number) =>
-  Number.isFinite(weight) ? Math.min(100, Math.max(0, weight)) : 100;
-
-export const computeFinalPrice = (
-  financialPrice: number,
-  commercialPrice: number,
-  commercialWeight: number,
-) => {
-  const weight = clampWeight(commercialWeight) / 100;
-  return round2((Number(financialPrice) || 0) * (1 - weight) + (Number(commercialPrice) || 0) * weight);
-};
 
 /** Mensagem de erro para um lançamento de horas, ou null se estiver válido. */
 export const validateRoleHour = (item: { role: string; hours: string; hourlyRate: string }) => {
