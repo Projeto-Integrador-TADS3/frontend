@@ -1,26 +1,33 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ImagePlus, Info, Plus, Save, Star, Trash2 } from "lucide-react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, ImagePlus, Info, Save, Star, Trash2 } from "lucide-react";
+import { useNavigate, useParams } from "react-router-dom";
 import AdminLayout from "@/components/AdminLayout";
 import AuditHistoryLink from "@/components/AuditHistoryLink";
-import RichTextEditor from "@/components/RichTextEditor";
 import VersionHistoryDialog from "@/components/VersionHistoryDialog";
+import EquipmentFields, {
+  emptyEquipmentForm,
+  EquipmentFormValue,
+  equipmentFormSignature,
+  equipmentFormToPayload,
+  equipmentToForm,
+  isEquipmentFormValid,
+} from "@/components/equipment/EquipmentFields";
+import { useAuth } from "@/contexts/AuthContext";
 import {
   AUDIT_ENTITIES,
   createEquipment,
-  CriticalAnalysisDto,
   deleteEquipmentPhoto,
-  EquipmentDto,
   EquipmentPhotoDto,
-  getCriticalAnalyses,
   getEquipment,
   getManufacturers,
+  getTechnologies,
   ManufacturerDto,
   promoteEquipmentPhoto,
   updateEquipment,
   uploadEquipmentPhoto,
   VERSIONED_ENTITIES,
 } from "@/lib/catalog";
+import { canManageCatalog } from "@/lib/roles";
 import {
   Dialog,
   DialogContent,
@@ -29,63 +36,15 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-interface TechnologyDraft {
-  key: string;
-  id?: string;
-  name: string;
-  description: string;
-}
-
-let technologyCounter = 0;
-const newTechnologyDraft = (partial: Partial<TechnologyDraft> = {}): TechnologyDraft => {
-  technologyCounter += 1;
-  return { key: `tech-${technologyCounter}`, name: "", description: "", ...partial };
-};
-
-const technologiesSignature = (items: TechnologyDraft[]) =>
-  JSON.stringify(items.map(({ id, name, description }) => ({ id, name, description })));
-
-const isBlankHtml = (value: string) => value.replace(/<[^>]*>|&nbsp;/g, "").trim() === "";
-
-interface EquipmentFormSnapshot {
-  name: string;
-  manufacturerId: string;
-  model: string;
-  technologies: string;
-  requirement: string;
-  scope: string;
-  criticalAnalysisId: string;
-  isActive: boolean;
-}
-
-const emptySnapshot: EquipmentFormSnapshot = {
-  name: "",
-  manufacturerId: "",
-  model: "",
-  technologies: "[]",
-  requirement: "",
-  scope: "",
-  criticalAnalysisId: "",
-  isActive: true,
-};
-
 const CadastrarEquipamento = () => {
   const navigate = useNavigate();
   const { id } = useParams();
+  const { session } = useAuth();
+  const canWrite = canManageCatalog(session?.user.role);
   const isEditing = Boolean(id);
-  const [name, setName] = useState("");
-  const [manufacturerId, setManufacturerId] = useState("");
-  const [model, setModel] = useState("");
-  const [technologies, setTechnologies] = useState<TechnologyDraft[]>(() => [
-    newTechnologyDraft({ name: "Principal" }),
-  ]);
+  const [form, setForm] = useState<EquipmentFormValue>(() => emptyEquipmentForm());
   const [version, setVersion] = useState<number | undefined>(undefined);
-  const [requirement, setRequirement] = useState("");
-  const [scope, setScope] = useState("");
-  const [criticalAnalysisId, setCriticalAnalysisId] = useState("");
-  const [isActive, setIsActive] = useState(true);
   const [manufacturers, setManufacturers] = useState<ManufacturerDto[]>([]);
-  const [criticalAnalyses, setCriticalAnalyses] = useState<CriticalAnalysisDto[]>([]);
   const [photos, setPhotos] = useState<EquipmentPhotoDto[]>([]);
   const [pendingPhotos, setPendingPhotos] = useState<File[]>([]);
   const [pendingPhotoUrls, setPendingPhotoUrls] = useState<string[]>([]);
@@ -96,7 +55,7 @@ const CadastrarEquipamento = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [message, setMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
-  const [initialSnapshot, setInitialSnapshot] = useState<EquipmentFormSnapshot>(emptySnapshot);
+  const [initialSignature, setInitialSignature] = useState(() => equipmentFormSignature(emptyEquipmentForm()));
   const [isLeaveConfirmOpen, setIsLeaveConfirmOpen] = useState(false);
   const [pendingLeavePath, setPendingLeavePath] = useState<string | null>(null);
 
@@ -106,51 +65,18 @@ const CadastrarEquipamento = () => {
     const load = async () => {
       setIsLoading(true);
       try {
-        const [manufacturerItems, criticalAnalysisItems] = await Promise.all([
-          getManufacturers(),
-          getCriticalAnalyses(),
-        ]);
-
+        const manufacturerItems = await getManufacturers();
         if (!isMounted) return;
         setManufacturers(manufacturerItems);
-        setCriticalAnalyses(criticalAnalysisItems);
 
         if (id) {
           const equipment = await getEquipment(id);
-
           if (!isMounted) return;
-          setName(equipment.name);
-          setManufacturerId(equipment.manufacturerId);
-          setModel(equipment.model);
-          const loadedTechnologies = equipment.technologies.map((technology) =>
-            newTechnologyDraft({
-              id: technology.id,
-              name: technology.name,
-              description: technology.description ?? "",
-            }),
-          );
-          setTechnologies(loadedTechnologies);
+          const loaded = equipmentToForm(equipment);
+          setForm(loaded);
           setVersion(equipment.version);
-          setRequirement(equipment.requirement);
-          setScope(equipment.scope);
-          setCriticalAnalysisId(equipment.criticalAnalysisId ?? "");
-          setIsActive(equipment.isActive);
           setPhotos(equipment.photos ?? []);
-          setInitialSnapshot({
-            name: equipment.name,
-            manufacturerId: equipment.manufacturerId,
-            model: equipment.model,
-            technologies: technologiesSignature(loadedTechnologies),
-            requirement: equipment.requirement,
-            scope: equipment.scope,
-            criticalAnalysisId: equipment.criticalAnalysisId ?? "",
-            isActive: equipment.isActive,
-          });
-        } else {
-          setInitialSnapshot({
-            ...emptySnapshot,
-            technologies: technologiesSignature([newTechnologyDraft({ name: "Principal" })]),
-          });
+          setInitialSignature(equipmentFormSignature(loaded));
         }
       } catch (error) {
         if (isMounted) {
@@ -172,48 +98,14 @@ const CadastrarEquipamento = () => {
     };
   }, [id]);
 
-  const technologyNames = technologies.map((technology) => technology.name.trim().toLowerCase());
-  const hasDuplicateTechnology = technologyNames.some(
-    (technologyName, index) => technologyName && technologyNames.indexOf(technologyName) !== index,
+  const canSubmit = canWrite && isEquipmentFormValid(form);
+
+  const isDirty = useMemo(
+    () =>
+      canWrite &&
+      (equipmentFormSignature(form) !== initialSignature || (!isEditing && pendingPhotos.length > 0)),
+    [canWrite, form, initialSignature, isEditing, pendingPhotos.length],
   );
-  const technologiesValid =
-    technologies.length > 0 &&
-    technologies.every((technology) => technology.name.trim()) &&
-    !hasDuplicateTechnology;
-
-  const canSubmit =
-    name.trim() && manufacturerId && model.trim() && technologiesValid && requirement.trim() && criticalAnalysisId;
-
-  const updateTechnology = (key: string, patch: Partial<TechnologyDraft>) =>
-    setTechnologies((current) =>
-      current.map((technology) => (technology.key === key ? { ...technology, ...patch } : technology)),
-    );
-
-  const isDirty = useMemo(() => {
-    const fieldsChanged =
-      name !== initialSnapshot.name ||
-      manufacturerId !== initialSnapshot.manufacturerId ||
-      model !== initialSnapshot.model ||
-      technologiesSignature(technologies) !== initialSnapshot.technologies ||
-      requirement !== initialSnapshot.requirement ||
-      scope !== initialSnapshot.scope ||
-      criticalAnalysisId !== initialSnapshot.criticalAnalysisId ||
-      isActive !== initialSnapshot.isActive;
-
-    return fieldsChanged || (!isEditing && pendingPhotos.length > 0);
-  }, [
-    name,
-    manufacturerId,
-    model,
-    technologies,
-    requirement,
-    scope,
-    criticalAnalysisId,
-    isActive,
-    initialSnapshot,
-    isEditing,
-    pendingPhotos.length,
-  ]);
 
   const requestLeave = (path: string) => {
     if (isDirty) {
@@ -301,42 +193,14 @@ const CadastrarEquipamento = () => {
     setIsSubmitting(true);
 
     try {
-      const payload = {
-        name: name.trim(),
-        manufacturerId,
-        model: model.trim(),
-        technologies: technologies.map((technology) => ({
-          ...(technology.id ? { id: technology.id } : {}),
-          name: technology.name.trim(),
-          description: isBlankHtml(technology.description) ? "" : technology.description.trim(),
-        })),
-        requirement: requirement.trim(),
-        scope: scope.trim(),
-        criticalAnalysisId,
-        isActive,
-      };
+      const payload = equipmentFormToPayload(form, await getTechnologies().catch(() => []));
 
       if (isEditing && id) {
         const updated = await updateEquipment(id, payload);
-        const savedTechnologies = updated.technologies.map((technology) =>
-          newTechnologyDraft({
-            id: technology.id,
-            name: technology.name,
-            description: technology.description ?? "",
-          }),
-        );
-        setTechnologies(savedTechnologies);
+        const saved = equipmentToForm(updated);
+        setForm(saved);
         setVersion(updated.version);
-        setInitialSnapshot({
-          name: updated.name,
-          manufacturerId: updated.manufacturerId,
-          model: updated.model,
-          technologies: technologiesSignature(savedTechnologies),
-          requirement: updated.requirement,
-          scope: updated.scope,
-          criticalAnalysisId: updated.criticalAnalysisId ?? "",
-          isActive: updated.isActive,
-        });
+        setInitialSignature(equipmentFormSignature(saved));
         setMessage("Equipamento salvo com sucesso.");
       } else {
         const created = await createEquipment(payload);
@@ -356,7 +220,7 @@ const CadastrarEquipamento = () => {
   };
 
   return (
-    <AdminLayout title={isEditing ? "Editar Equipamento" : "Cadastro de Equipamentos"}>
+    <AdminLayout title={!canWrite ? "Equipamento" : isEditing ? "Editar Equipamento" : "Cadastro de Equipamentos"}>
       <button
         type="button"
         onClick={() => requestLeave("/admin/equipamentos")}
@@ -369,7 +233,7 @@ const CadastrarEquipamento = () => {
       <div className="mb-8 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="font-heading text-2xl font-bold tracking-tight">
-            {isEditing ? "Editar Equipamento" : "Cadastrar Novo Equipamento"}
+            {!canWrite ? form.name || "Equipamento" : isEditing ? "Editar Equipamento" : "Cadastrar Novo Equipamento"}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Use fabricantes cadastrados no backend.
@@ -382,7 +246,7 @@ const CadastrarEquipamento = () => {
                 v{version}
               </span>
             ) : null}
-            <VersionHistoryDialog entityName={VERSIONED_ENTITIES.Equipment} entityId={id} title={name} />
+            <VersionHistoryDialog entityName={VERSIONED_ENTITIES.Equipment} entityId={id} title={form.name} />
             <AuditHistoryLink entityName={AUDIT_ENTITIES.Equipment} entityId={id} />
           </div>
         )}
@@ -411,163 +275,19 @@ const CadastrarEquipamento = () => {
         >
           <h2 className="mb-1 font-heading text-base font-semibold">Informações Gerais</h2>
           <p className="mb-6 text-xs text-muted-foreground">
-            O campo Requirement possui limite de 40 caracteres no backend.
+            {canWrite
+              ? "Equipamento acreditado faz a proposta receber o selo Anatel automaticamente."
+              : "Somente Engenheiro e Admin alteram equipamentos. O Comercial apenas visualiza."}
           </p>
 
-          <div className="space-y-5">
-            <div>
-              <label className="mb-1.5 block text-sm font-medium">Nome do Equipamento</label>
-              <input
-                type="text"
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                placeholder="Ex: Servidor de Dados R740"
-                className="w-full rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none transition-colors focus:border-foreground"
-              />
-            </div>
+          <EquipmentFields
+            value={form}
+            onChange={setForm}
+            manufacturers={manufacturers}
+            readOnly={!canWrite}
+          />
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="mb-1.5 block text-sm font-medium">Fabricante</label>
-                <select
-                  value={manufacturerId}
-                  onChange={(event) => setManufacturerId(event.target.value)}
-                  className="w-full rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none transition-colors focus:border-foreground"
-                >
-                  <option value="">Selecione um fabricante</option>
-                  {manufacturers.map((manufacturer) => (
-                    <option key={manufacturer.id} value={manufacturer.id}>
-                      {manufacturer.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="mb-1.5 block text-sm font-medium">Modelo</label>
-                <input
-                  type="text"
-                  value={model}
-                  onChange={(event) => setModel(event.target.value)}
-                  placeholder="Ex: PowerEdge R740"
-                  className="w-full rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none transition-colors focus:border-foreground"
-                />
-              </div>
-            </div>
-
-            <div>
-              <div className="mb-1.5 flex items-center justify-between gap-3">
-                <label className="block text-sm font-medium">Tecnologias</label>
-                <button
-                  type="button"
-                  onClick={() => setTechnologies((current) => [...current, newTechnologyDraft()])}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-xs font-medium transition-colors hover:bg-accent"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Adicionar tecnologia
-                </button>
-              </div>
-              <p className="mb-3 text-xs text-muted-foreground">
-                Pelo menos uma. Na proposta, o mesmo equipamento pode entrar várias vezes, uma por
-                tecnologia.
-              </p>
-              <div className="space-y-4">
-                {technologies.map((technology, index) => (
-                  <div key={technology.key} className="rounded-lg border border-border p-4">
-                    <div className="mb-3 flex items-center gap-3">
-                      <input
-                        type="text"
-                        value={technology.name}
-                        onChange={(event) => updateTechnology(technology.key, { name: event.target.value })}
-                        placeholder={`Nome da tecnologia ${index + 1}`}
-                        className="flex-1 rounded-lg border border-border bg-background px-4 py-2 text-sm outline-none transition-colors focus:border-foreground"
-                      />
-                      <button
-                        type="button"
-                        disabled={technologies.length <= 1}
-                        onClick={() =>
-                          setTechnologies((current) =>
-                            current.filter((item) => item.key !== technology.key),
-                          )
-                        }
-                        className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:cursor-not-allowed disabled:opacity-40"
-                        aria-label="Remover tecnologia"
-                        title={technologies.length <= 1 ? "O equipamento precisa de ao menos uma tecnologia" : "Remover"}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                    <RichTextEditor
-                      value={technology.description}
-                      onChange={(description) => updateTechnology(technology.key, { description })}
-                      placeholder="Descreva a distinção de modelos, especificações e características desta tecnologia."
-                    />
-                  </div>
-                ))}
-              </div>
-              {hasDuplicateTechnology && (
-                <p className="mt-2 text-xs text-red-600">
-                  Cada tecnologia do equipamento precisa ter um nome diferente.
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label className="mb-1.5 block text-sm font-medium">Requirement</label>
-              <textarea
-                rows={2}
-                maxLength={40}
-                value={requirement}
-                onChange={(event) => setRequirement(event.target.value)}
-                placeholder="Requisitos técnicos"
-                className="w-full resize-none rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none transition-colors focus:border-foreground"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1.5 block text-sm font-medium">
-                Descrição / Escopo <span className="font-normal text-muted-foreground">(opcional)</span>
-              </label>
-              <RichTextEditor
-                value={scope}
-                onChange={setScope}
-                placeholder="Observação opcional com títulos, negrito, listas e detalhes técnicos."
-              />
-            </div>
-
-            <div>
-              <label className="mb-1.5 block text-sm font-medium">Análise Crítica</label>
-              <select
-                value={criticalAnalysisId}
-                onChange={(event) => setCriticalAnalysisId(event.target.value)}
-                className="w-full rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none transition-colors focus:border-foreground"
-              >
-                <option value="">Selecione uma análise crítica</option>
-                {criticalAnalyses.map((analysis) => (
-                  <option key={analysis.id} value={analysis.id}>
-                    {analysis.title}
-                  </option>
-                ))}
-              </select>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Não encontrou a análise certa?{" "}
-                <Link to="/admin/analises-criticas" className="underline hover:text-foreground">
-                  Cadastre uma nova
-                </Link>
-                .
-              </p>
-            </div>
-
-            <label className="flex items-center gap-2.5 text-sm font-medium">
-              <input
-                type="checkbox"
-                checked={isActive}
-                onChange={(event) => setIsActive(event.target.checked)}
-                className="h-4 w-4 rounded border-border"
-              />
-              Equipamento ativo
-            </label>
-          </div>
-
+          {canWrite && (
           <div className="mt-8 flex items-center justify-end gap-3">
             <button
               type="button"
@@ -585,6 +305,7 @@ const CadastrarEquipamento = () => {
               {isSubmitting ? "Salvando..." : "Salvar Equipamento"}
             </button>
           </div>
+          )}
         </form>
       )}
 
@@ -599,6 +320,10 @@ const CadastrarEquipamento = () => {
             <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
               {photoError}
             </p>
+          )}
+
+          {isEditing && !canWrite && photos.length === 0 && (
+            <p className="mb-3 text-xs text-muted-foreground">Nenhuma foto cadastrada.</p>
           )}
 
           {!isEditing && pendingPhotos.length === 0 && (
@@ -618,6 +343,7 @@ const CadastrarEquipamento = () => {
                         Principal
                       </span>
                     )}
+                    {canWrite && (
                     <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-black/50 px-2 py-1.5 opacity-0 transition-opacity group-hover:opacity-100">
                       {!photo.isPrimary && (
                         <button
@@ -637,6 +363,7 @@ const CadastrarEquipamento = () => {
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
+                    )}
                   </div>
                 ))
               : pendingPhotoUrls.map((url, i) => (
@@ -662,7 +389,7 @@ const CadastrarEquipamento = () => {
                 ))
             }
 
-            {(isEditing ? photos.length : pendingPhotos.length) < 5 && (
+            {canWrite && (isEditing ? photos.length : pendingPhotos.length) < 5 && (
               <button
                 type="button"
                 disabled={isUploadingPhoto}

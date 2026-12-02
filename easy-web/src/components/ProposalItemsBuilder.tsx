@@ -5,12 +5,7 @@ import { EquipmentDto, getServiceTypeLabel, ServiceDto } from "@/lib/catalog";
 import FormCombobox from "@/components/FormCombobox";
 import NatelBadge from "@/components/proposal/NatelBadge";
 import NatelPreviewPanel from "@/components/proposal/NatelPreviewPanel";
-import {
-  NATEL_MIX_MESSAGE,
-  getClassificationLabel,
-  isCompatible,
-  resolveProposalClassification,
-} from "@/lib/natel";
+import { classificationOf, resolveProposalClassification } from "@/lib/natel";
 import {
   createEmptyDraftItem,
   DraftProposalItem,
@@ -56,7 +51,7 @@ const ProposalItemsBuilder = ({
     [services],
   );
   const duplicateKeys = useMemo(() => findDuplicateKeys(items), [items]);
-  /** Item em que a última tentativa de misturar Rastreável com Acreditado foi bloqueada. */
+  /** Item em que a última tentativa de incluir um serviço foi bloqueada (Externo sem preço). */
   const [natelBlock, setNatelBlock] = useState<{ itemKey: string; message: string } | null>(null);
 
   const selectedServiceIds = useMemo(
@@ -82,6 +77,7 @@ const ProposalItemsBuilder = ({
   const handleEquipmentChange = (item: DraftProposalItem, equipmentId: string) => {
     const equipment = equipmentById.get(equipmentId);
     const technologies = equipment?.technologies ?? [];
+    setNatelBlock(null);
     updateItem(item.key, {
       equipmentId,
       technologyId: technologies.length === 1 ? technologies[0].id : "",
@@ -93,14 +89,7 @@ const ProposalItemsBuilder = ({
     const service = serviceById.get(serviceId);
     const isAdding = !item.serviceIds.includes(serviceId);
     if (isAdding && service && isUnpricedExternal(service)) {
-      setNatelBlock({ itemKey: item.key, message: `"${service.description}": ${UNPRICED_EXTERNAL_MESSAGE}` });
-      return;
-    }
-    if (isAdding && service && !isCompatible(service, proposalClassification)) {
-      setNatelBlock({
-        itemKey: item.key,
-        message: `"${service.description}" é ${getClassificationLabel(service.classification)}, mas a proposta já tem serviços ${getClassificationLabel(proposalClassification)}. ${NATEL_MIX_MESSAGE}`,
-      });
+      setNatelBlock({ itemKey: item.key, message: `"${service.label}": ${UNPRICED_EXTERNAL_MESSAGE}` });
       return;
     }
     setNatelBlock(null);
@@ -113,12 +102,7 @@ const ProposalItemsBuilder = ({
 
   return (
     <div className="space-y-4">
-      {proposalClassification === "mixed" && (
-        <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
-          {NATEL_MIX_MESSAGE}
-        </p>
-      )}
-      {typeof proposalClassification === "number" && (
+      {proposalClassification !== null && (
         <NatelPreviewPanel classification={proposalClassification} serviceIds={selectedServiceIds} />
       )}
 
@@ -131,8 +115,14 @@ const ProposalItemsBuilder = ({
       {items.map((item, index) => {
         const equipment = equipmentById.get(item.equipmentId);
         const technologies = equipment?.technologies ?? [];
+        const selectedTechnology = technologies.find((technology) => technology.id === item.technologyId);
+        // Cada serviço atende uma tecnologia do equipamento: mostra só os da tecnologia escolhida.
         const equipmentServices = services.filter(
-          (service) => service.equipmentId === item.equipmentId,
+          (service) =>
+            service.equipmentId === item.equipmentId &&
+            (!selectedTechnology?.technologyId ||
+              !service.technologyId ||
+              service.technologyId === selectedTechnology.technologyId),
         );
         const isDuplicate = duplicateKeys.has(item.key);
         const subtotal = canSeePrices ? draftItemSubtotal(item, serviceById) : null;
@@ -187,7 +177,7 @@ const ProposalItemsBuilder = ({
                 <select
                   value={item.technologyId}
                   disabled={disabled || !equipment}
-                  onChange={(event) => updateItem(item.key, { technologyId: event.target.value })}
+                  onChange={(event) => updateItem(item.key, { technologyId: event.target.value, serviceIds: [] })}
                   className={fieldClass}
                 >
                   <option value="">
@@ -250,7 +240,7 @@ const ProposalItemsBuilder = ({
               )}
               {equipment && equipmentServices.length === 0 && (
                 <p className="text-xs text-muted-foreground">
-                  Nenhum serviço cadastrado para este equipamento.
+                  Nenhum serviço cadastrado para este equipamento{selectedTechnology ? " nesta tecnologia" : ""}.
                 </p>
               )}
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -258,8 +248,7 @@ const ProposalItemsBuilder = ({
                   const isSelected = item.serviceIds.includes(service.id);
                   const price = money(service.price);
                   const unpriced = !isSelected && isUnpricedExternal(service);
-                  const incompatible =
-                    unpriced || (!isSelected && !isCompatible(service, proposalClassification));
+                  const incompatible = unpriced;
                   return (
                     <button
                       key={service.id}
@@ -267,7 +256,7 @@ const ProposalItemsBuilder = ({
                       disabled={disabled}
                       onClick={() => toggleService(item, service.id)}
                       aria-disabled={incompatible}
-                      title={unpriced ? UNPRICED_EXTERNAL_MESSAGE : incompatible ? NATEL_MIX_MESSAGE : undefined}
+                      title={unpriced ? UNPRICED_EXTERNAL_MESSAGE : undefined}
                       className={`flex items-start gap-3 rounded-lg border p-3 text-left transition-colors ${
                         isSelected
                           ? "border-foreground bg-accent/50"
@@ -285,7 +274,7 @@ const ProposalItemsBuilder = ({
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="flex items-start justify-between gap-2">
-                          <span className="text-sm font-medium">{service.description}</span>
+                          <span className="text-sm font-medium">{service.label}</span>
                           {unpriced ? (
                             <span className="shrink-0 text-xs font-semibold text-amber-600">Aguardando preço</span>
                           ) : (
@@ -294,7 +283,7 @@ const ProposalItemsBuilder = ({
                         </span>
                         <span className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                           {getServiceTypeLabel(service.type)} - {service.deadlineDays} dias
-                          <NatelBadge classification={service.classification} />
+                          <NatelBadge classification={classificationOf(service)} />
                         </span>
                       </span>
                     </button>

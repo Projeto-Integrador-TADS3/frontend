@@ -41,7 +41,7 @@ export const NatelTemplateCard = ({ natel, classification, isLoading }: NatelTem
       <div className="flex flex-wrap items-center gap-2">
         <NatelBadge classification={resolved} />
         <p className="text-sm font-semibold text-emerald-900">
-          Proposta elegível ao selo NATEL ({natel?.label || getClassificationLabel(resolved)})
+          Proposta com selo Anatel ({natel?.label || getClassificationLabel(resolved)}): incluído automaticamente nos entregáveis
         </p>
       </div>
       {isLoading && <p className="mt-2 text-xs text-emerald-800/80">Carregando modelo...</p>}

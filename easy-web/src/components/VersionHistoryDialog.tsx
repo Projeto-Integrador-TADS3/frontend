@@ -29,11 +29,24 @@ const FIELD_LABELS: Record<string, string> = {
   content: "Conteúdo",
   description: "Descrição",
   model: "Modelo",
-  requirement: "Requisito",
+  requirement: "Requisito (legado)",
   scope: "Escopo",
   manufacturerId: "Fabricante (ID)",
   manufacturerName: "Fabricante",
-  criticalAnalysisId: "Análise crítica (ID)",
+  manufacturerModelId: "Modelo (ID)",
+  criticalAnalysisId: "Análise crítica (legado)",
+  isAccredited: "Acreditado",
+  sourceEquipmentId: "Equipamento de origem (ID)",
+  technologyId: "Tecnologia (ID)",
+  technologyName: "Tecnologia",
+  equipmentName: "Equipamento",
+  label: "Identificação",
+  price: "Preço",
+  financialPrice: "Preço financeiro",
+  commercialPrice: "Preço comercial",
+  commercialWeight: "Peso comercial",
+  hourlyRate: "Valor-hora",
+  basePrice: "Preço-base",
   isActive: "Ativo",
   technologies: "Tecnologias",
   contacts: "Contatos",
@@ -67,6 +80,26 @@ const FIELD_LABELS: Record<string, string> = {
 };
 
 const labelFor = (key: string) => FIELD_LABELS[key] ?? key;
+
+/** Campos que mudam em toda versão e não interessam na comparação. */
+const IGNORED_IN_DIFF = new Set(["version", "updatedAt", "createdAt"]);
+
+/** Campos alterados em relação à versão anterior (vazio para a primeira versão). */
+export const changedFields = (
+  current: Record<string, unknown> | null | undefined,
+  previous: Record<string, unknown> | null | undefined,
+): Set<string> => {
+  const changed = new Set<string>();
+  if (!current || !previous) return changed;
+  const keys = new Set([...Object.keys(current), ...Object.keys(previous)]);
+  keys.forEach((key) => {
+    if (HIDDEN_KEYS.has(key) || IGNORED_IN_DIFF.has(key)) return;
+    if (JSON.stringify(unwrap(current[key]) ?? null) !== JSON.stringify(unwrap(previous[key]) ?? null)) {
+      changed.add(key);
+    }
+  });
+  return changed;
+};
 
 const isHtml = (value: string) => /<\/?[a-z][\s\S]*>/i.test(value);
 
@@ -145,10 +178,13 @@ const SnapshotFields = ({
   snapshot,
   canSeePrices,
   compact = false,
+  changed,
 }: {
   snapshot: Record<string, unknown>;
   canSeePrices: boolean;
   compact?: boolean;
+  /** Campos destacados por terem mudado desde a versão anterior. */
+  changed?: Set<string>;
 }) => {
   const entries = Object.entries(snapshot).filter(
     ([key]) => !HIDDEN_KEYS.has(key) && (canSeePrices || !MONEY_KEY.test(key)),
@@ -160,20 +196,42 @@ const SnapshotFields = ({
 
   return (
     <dl className={`grid gap-x-4 ${compact ? "gap-y-1 text-xs" : "gap-y-2 text-sm"} sm:grid-cols-[160px_1fr]`}>
-      {entries.map(([key, value]) => (
-        <div key={key} className="contents">
-          <dt className="font-medium text-muted-foreground">{labelFor(key)}</dt>
-          <dd className="min-w-0">
-            <SnapshotValue value={value} canSeePrices={canSeePrices} />
-          </dd>
-        </div>
-      ))}
+      {entries.map(([key, value]) => {
+        const isChanged = changed?.has(key) ?? false;
+        return (
+          <div key={key} className="contents">
+            <dt
+              className={
+                isChanged
+                  ? "rounded-sm bg-amber-100 px-1 font-semibold text-amber-900 dark:bg-amber-500/20 dark:text-amber-200"
+                  : "font-medium text-muted-foreground"
+              }
+            >
+              {labelFor(key)}
+              {isChanged && <span className="ml-1 text-[10px] uppercase">alterado</span>}
+            </dt>
+            <dd className={`min-w-0 ${isChanged ? "rounded-sm bg-amber-50 px-1 dark:bg-amber-500/10" : ""}`}>
+              <SnapshotValue value={value} canSeePrices={canSeePrices} />
+            </dd>
+          </div>
+        );
+      })}
     </dl>
   );
 };
 
-const VersionRow = ({ version, canSeePrices }: { version: EntityVersionDto; canSeePrices: boolean }) => {
+const VersionRow = ({
+  version,
+  previous,
+  canSeePrices,
+}: {
+  version: EntityVersionDto;
+  previous?: EntityVersionDto;
+  canSeePrices: boolean;
+}) => {
   const [isOpen, setIsOpen] = useState(false);
+  const changed = changedFields(version.snapshot, previous?.snapshot);
+  const visibleChanged = [...changed].filter((key) => canSeePrices || !MONEY_KEY.test(key));
 
   return (
     <li className="rounded-lg border border-border bg-card">
@@ -186,8 +244,21 @@ const VersionRow = ({ version, canSeePrices }: { version: EntityVersionDto; canS
         <div className="flex items-center gap-3">
           <Badge variant="outline">v{version.version}</Badge>
           <div>
-            <p className="text-sm font-medium">{version.changedByUserName || "Sistema"}</p>
-            <p className="text-xs text-muted-foreground">{formatDateTime(version.changedAt)}</p>
+            <p className="text-sm font-medium">
+              <span className="font-normal text-muted-foreground">{previous ? "Alterado por " : "Criado por "}</span>
+              {version.changedByUserName || "Sistema"}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {formatDateTime(version.changedAt)}
+              {previous && (
+                <>
+                  {" · "}
+                  {visibleChanged.length > 0
+                    ? `Mudou: ${visibleChanged.map(labelFor).join(", ")}`
+                    : "Sem mudança visível"}
+                </>
+              )}
+            </p>
           </div>
         </div>
         {isOpen ? (
@@ -198,7 +269,7 @@ const VersionRow = ({ version, canSeePrices }: { version: EntityVersionDto; canS
       </button>
       {isOpen && (
         <div className="border-t border-border px-4 py-3">
-          <SnapshotFields snapshot={version.snapshot ?? {}} canSeePrices={canSeePrices} />
+          <SnapshotFields snapshot={version.snapshot ?? {}} canSeePrices={canSeePrices} changed={changed} />
         </div>
       )}
     </li>
@@ -265,7 +336,7 @@ const VersionHistoryDialog = ({
         <DialogHeader>
           <DialogTitle>Versões {title ? `— ${title}` : ""}</DialogTitle>
           <DialogDescription>
-            {getAuditEntityLabel(entityName)}: cada alteração gera uma foto completa do cadastro.
+            {getAuditEntityLabel(entityName)}: cada alteração gera uma foto completa do cadastro, com o autor e os campos que mudaram destacados.
           </DialogDescription>
         </DialogHeader>
 
@@ -286,9 +357,16 @@ const VersionHistoryDialog = ({
         )}
         {versionsQuery.data && versionsQuery.data.length > 0 && (
           <ul className="space-y-2">
-            {versionsQuery.data.map((version) => (
-              <VersionRow key={version.id} version={version} canSeePrices={canSeePrices} />
-            ))}
+            {[...versionsQuery.data]
+              .sort((a, b) => b.version - a.version)
+              .map((version, index, sorted) => (
+                <VersionRow
+                  key={version.id}
+                  version={version}
+                  previous={sorted[index + 1]}
+                  canSeePrices={canSeePrices}
+                />
+              ))}
           </ul>
         )}
       </DialogContent>

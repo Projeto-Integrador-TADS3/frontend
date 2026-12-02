@@ -23,7 +23,6 @@ import ClienteDetalhes from "./pages/admin/ClienteDetalhes.tsx";
 import Fabricantes from "./pages/admin/Fabricantes.tsx";
 import OrganismosLaboratorios from "./pages/admin/OrganismosLaboratorios.tsx";
 import Servicos from "./pages/admin/Servicos.tsx";
-import AnalisesCriticas from "./pages/admin/AnalisesCriticas.tsx";
 import Historico from "./pages/admin/Historico.tsx";
 import PropostaPublica from "./pages/PropostaPublica.tsx";
 
@@ -49,12 +48,11 @@ const App = () => (
               <Route path="/admin/clientes" element={<Clientes />} />
               <Route path="/admin/clientes/:id" element={<ClienteDetalhes />} />
               <Route path="/admin/relatorios" element={<Relatorios />} />
-              <Route element={<RequireRole roles={[ROLES.Admin, ROLES.Comercial]} />}>
-                <Route path="/admin/fabricantes" element={<Fabricantes />} />
-                <Route path="/admin/organismos" element={<OrganismosLaboratorios />} />
-              </Route>
+              {/* Cadastros técnicos: todos visualizam; Engenheiro e Admin editam (o Comercial só vê). */}
+              <Route path="/admin/fabricantes" element={<Fabricantes />} />
+              <Route path="/admin/organismos" element={<OrganismosLaboratorios />} />
               <Route path="/admin/servicos" element={<Servicos />} />
-              <Route path="/admin/analises-criticas" element={<AnalisesCriticas />} />
+              <Route path="/admin/analises-criticas" element={<Navigate to="/admin/servicos" replace />} />
               <Route element={<RequireRole roles={[ROLES.Admin]} />}>
                 <Route path="/admin/historico" element={<Historico />} />
                 <Route path="/admin/usuarios" element={<Usuarios />} />

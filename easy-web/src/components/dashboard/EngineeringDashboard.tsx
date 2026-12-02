@@ -390,14 +390,14 @@ const EngineeringKpis = ({
         value={formatHours(kpis.openEngineerHours)}
         icon={HardHat}
         iconClass="bg-blue-50 text-blue-700"
-        hint="Soma das análises críticas em aberto"
+        hint="Soma das horas dos serviços das propostas em aberto"
       />
       <KpiCard
         label="Horas técnico em aberto"
         value={formatHours(kpis.openTechnicianHours)}
         icon={Wrench}
         iconClass="bg-sky-50 text-sky-600"
-        hint="Soma das análises críticas em aberto"
+        hint="Soma das horas dos serviços das propostas em aberto"
       />
       <KpiCard
         label="Equipamentos / amostras a testar"
@@ -528,30 +528,30 @@ const QueuePanel = ({ queue, moreHref }: { queue: EngineeringQueueItemDto[]; mor
 };
 
 const CatalogPendingPanel = ({ catalog }: { catalog: EngineeringDashboardDto["catalog"] }) => {
-  const pending = catalog.analysesWithoutHours.length + catalog.equipmentsWithoutServices.length;
+  const pending = catalog.servicesWithoutHours.length + catalog.equipmentsWithoutServices.length;
   return (
     <Panel
       title="Pendências de cadastro"
-      description={`${catalog.criticalAnalyses} análises críticas cadastradas`}
+      description={`${catalog.services} serviços cadastrados`}
     >
       {pending === 0 ? (
-        <EmptyState title="Cadastro em dia" description="Todas as análises têm horas e todos os equipamentos ativos têm serviços." icon={ClipboardCheck} />
+        <EmptyState title="Cadastro em dia" description="Todos os serviços têm horas e todos os equipamentos ativos têm serviços." icon={ClipboardCheck} />
       ) : (
         <div className="space-y-4">
-          {catalog.analysesWithoutHours.length > 0 && (
+          {catalog.servicesWithoutHours.length > 0 && (
             <div>
               <div className="mb-2 flex items-center justify-between gap-2">
                 <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   <ShieldAlert className="h-3.5 w-3.5 text-amber-600" />
-                  Análises sem horas ({catalog.analysesWithoutHours.length})
+                  Serviços sem horas ({catalog.servicesWithoutHours.length})
                 </p>
-                <PanelLink to="/admin/analises-criticas">Corrigir</PanelLink>
+                <PanelLink to="/admin/servicos">Corrigir</PanelLink>
               </div>
               <ul className="max-h-40 space-y-1 overflow-y-auto">
-                {catalog.analysesWithoutHours.map((analysis) => (
+                {catalog.servicesWithoutHours.map((analysis) => (
                   <li key={analysis.id}>
                     <Link
-                      to="/admin/analises-criticas"
+                      to="/admin/servicos"
                       className="block truncate rounded-md px-2 py-1.5 text-sm hover:bg-accent"
                     >
                       {analysis.name}
